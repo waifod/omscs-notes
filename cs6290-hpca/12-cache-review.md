@@ -59,9 +59,9 @@ The lecture figure lists three strategies for the student. The table below summa
 |---|---|---|
 | 1 | Go to the library for each lookup, then go home | Wastes time on repeated round trips and gets no benefit from either kind of locality |
 | 2 | Borrow the relevant books and keep them at home | Exploits both kinds of locality and hides the library's slowness; the usual choice |
-| 3 | Carry the whole library home | Costly and needs a lot of space; it saves the trip but leaves the slow search among many shelves, so it gains little or nothing from locality |
+| 3 | Carry the whole library home | Very expensive. It saves the trip to the library, but searching among many shelves is still slow, so the benefit is small |
 
-The sources agree that option 2 wins and differ only in how they fault option 3. One stresses the expense and the slow search that remains; the other adds the space cost and the lack of any locality benefit. Both complaints hold. Having everything nearby is not the same as finding it quickly.
+Option 2 wins. The complaint about option 3 is that it costs a lot and saves only the trip, since finding anything among so many books is still slow. A few relevant books close by beat many books searched slowly. Having everything nearby is not the same as finding it quickly.
 
 ### From books to memory
 
@@ -134,7 +134,7 @@ The original form is the usual one because it matches what the hardware does: ev
 - (c) fails: this is the break-even point where the cache is no better than memory.
 - (d) holds by definition: the difference Miss Time - Miss Penalty is the Hit Time, which is positive.
 
-The takeaway: a good cache needs Hit Time < Miss Time, and ideally Hit Time ≪ Miss Time. The limit is Miss Time = Miss Penalty, which is what a Hit Time of 0 would give.
+The takeaway: a good cache needs Hit Time < Miss Time, and ideally Hit Time ≪ Miss Time. The limit is Miss Time = Miss Penalty, which is what a Hit Time of 0 would give. In a well-designed cache, Miss Time and Miss Penalty are close to each other, because their difference is the Hit Time and the Hit Time is small.
 
 **Quiz:** Given Hit Rate = 1 - Miss Rate, which hold for a well-designed cache? (a) Hit Rate > Miss Rate; (b) Hit Rate < Miss Rate; (c) Hit Rate = Miss Rate; (d) Hit Rate is almost 1; (e) Miss Rate is almost 1.
 
@@ -171,7 +171,7 @@ The first question needs a fast answer, so the cache is built as a table indexed
 
 Each entry holds a fixed number of data bytes, the block size (the section on block alignment separates the words block and line).
 
-Small blocks cause trouble. With 1-byte blocks, every byte address maps to its own entry. Instructions such as load word (LW) and store word (SW) touch 4 bytes at once, so one access would need four separate lookups, which makes the cache slower and more complicated. A block should therefore be at least as wide as a typical access, so most accesses find all their data in one entry.
+Small blocks cause trouble. With 1-byte blocks, every byte address maps to its own entry. Instructions such as load word (LW) and store word (SW) touch 4 bytes at once, so one access would need four separate lookups, which makes the cache slower and more complicated. A block should therefore be at least as large as the largest single access, and preferably slightly larger, so a load word or store word usually finds all its bytes in one block.
 
 Spatial locality pushes in the same direction. On a miss, the cache fetches a whole block from memory. If the program has spatial locality, fetching more than the current access pays off, because the neighboring bytes are likely to be used soon.
 
@@ -188,6 +188,8 @@ The workable middle is 32 to 128 bytes for L1 caches. That is larger than a typi
 - 32 KB = 32 × 1024 = 32,768 bytes
 - 32,768 / 64 = 512 blocks
 - one variable per block, so N = 512
+
+The limit counts blocks, not bytes. If each variable is 4 bytes, 512 variables are only 2 KB of useful data in a 32 KB cache. Up to 512 variables the wasted space in each block does no harm to the hit rate. With more than 512, the hit rate falls even though most of the cache holds data nobody asked for.
 
 Each variable uses only a few bytes of its 64-byte block, typically 4 to 8 depending on its type; the rest of the block is wasted. If the variables were placed next to each other in memory, they would have spatial locality, several would share a block, and more of them would fit.
 
@@ -473,6 +475,8 @@ On an access to a line whose counter is c:
 2. Set the accessed line's counter to N-1.
 
 A miss counts as an access to the victim, which had c = 0, so every other counter drops by one.
+
+After every access the counters must still be all different, using each value from 0 to N-1 once. If two are equal, an update was done wrong.
 
 ### Worked example: 4-way set
 

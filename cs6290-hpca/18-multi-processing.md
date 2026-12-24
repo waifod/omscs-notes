@@ -18,13 +18,13 @@ The four classes:
 | Class | Instruction streams | Data streams | What it is |
 |---|---|---|---|
 | Single instruction, single data (SISD) | 1 | 1 | The conventional uni-processor, a single-core machine of the kind covered earlier in the course |
-| Single instruction, multiple data (SIMD) | 1 | >1 | One program counter drives one instruction stream, but each instruction works on many data values. Examples: vector processors (one vector add sums whole vectors) and the multimedia extensions in ordinary processors, such as MMX (Intel's first multimedia instruction set; the name has no official expansion) and SSE (Streaming SIMD Extensions) |
+| Single instruction, multiple data (SIMD) | 1 | >1 | One program counter drives one instruction stream, but each instruction works on many data values. Examples: vector processors (one vector add sums whole vectors) and the multimedia extensions in ordinary processors, such as MMX (Intel's first multimedia instruction set; the name has no official expansion) and SSE (Streaming SIMD Extensions). Multimedia extensions are limited SIMD: one instruction works on about four or eight items, where a vector instruction works on whole vectors |
 | Multiple instruction, single data (MISD) | >1 | 1 | Several programs run at once on the same data stream. Rare. The lecture's example is a stream processor, where the data passes through a sequence of processing stages |
 | Multiple instruction, multiple data (MIMD) | >1 | >1 | A true multi-processor: each processor has its own program counter and works on its own data stream |
 
 Most processors today are MIMD, in the form of multi-core processors. They are what the rest of the lesson is about.
 
-Note: one source marks the MISD example as "stream processor?", with a question mark; the other states it plainly. The lecture's example is the stream processor. The doubt is reasonable: other texts often class stream processors as SIMD and give systolic arrays or redundant flight computers as MISD examples, and MISD machines are rare in practice.
+Note: one source marks the MISD example as "stream processor?", with a question mark; the other states it plainly. The lecture's example is the stream processor, and the lecture itself calls it only the closest case, since each stage's output is not the original data. It says MISD is not used much.
 
 ## Why multi-processors
 
@@ -60,7 +60,7 @@ The caveat is that this holds only if all the cores are used. A single-threaded 
 
 ### Feasibility, not superiority
 
-Multi-processors did not win because two cores beat one core that is twice as fast. That core would be fine to have. Physics no longer allows it at a tolerable power, and more cores are the practical way left to turn more transistors into more performance.
+Multi-processors did not win because two cores beat one core that is twice as fast. A single core that is twice as fast is always preferable to two cores of the old speed. Multi-processors are used because there is nothing left to do with uni-processors: physics no longer allows that faster core at a tolerable power, and more cores are the practical way left to turn more transistors into more performance.
 
 ## Multi-core vs. single-core quiz
 
@@ -148,7 +148,7 @@ Moving from one core to many shifts work from the hardware designer to the progr
 
 **Performance scaling** is the property that a program's performance rises as the number of cores rises. In **ideal** scaling, the relationship is linear: double the cores and performance doubles.
 
-Real programs do not behave this way. Performance rises at first, then flattens out and reaches a ceiling. Past that point, adding cores buys nothing, however many cores there are. Further work on the program can raise the curve, but each improvement shifts it only a little, and the curve still flattens at some new level. Few programs keep high performance on many cores, and those that do took a lot of time, effort and expertise to build.
+Real programs do not behave this way. Performance rises at first, then flattens out and reaches a ceiling. Past that point, adding cores buys nothing, however many cores there are. Further work on the program can raise the curve. Each round of work extends scaling to somewhat more cores, at a high cost in effort, and the curve still flattens at some new level. Very few programs keep high performance on a huge number of cores, and those that do usually took years to develop.
 
 The lecture figure plots performance against core count and has two kinds of curve:
 
@@ -176,8 +176,8 @@ Cores communicate through memory. One core writes a value to a memory location a
 
 Two names attach to this organization:
 
-- **Uniform memory access (UMA):** main memory is the same distance from every core, so every core sees the same access time. That time is uniform, but it is also long. Modern multi-core chips look like this.
-- **Symmetric multi-processor (SMP):** every core-cache pair is built and connected identically, so any one is interchangeable with any other.
+- **Uniform memory access (UMA):** main memory is connected the same way to every core, so it is about equally far from all of them and the access time is the same for each. That time is uniform, but it is also long. Modern multi-core chips look like this.
+- **Symmetric multi-processor (SMP):** every core-cache pair is built and connected identically, so any one is interchangeable with any other. A two-core design with its caches can be copied to make a four-core design.
 
 ### Quiz: many cores on centralized shared memory
 
@@ -193,7 +193,7 @@ Two names attach to this organization:
 
 - 1 applies. More cores usually means programs that touch more data, so the shared memory has to hold more, and larger memories are slower.
 - 2 applies. Every core's cache misses fall through to the one main memory, and at some point the combined request rate exceeds what that memory can serve.
-- 3 does not apply. What matters is the total capacity of the memory, not how many modules it is built from.
+- 3 does not apply. What matters is total capacity and enough bandwidth to keep up with the cores, not how many modules the memory is built from.
 - 4 does not apply. Block size is chosen per cache, per core. It is not divided among the cores and does not depend on the shared memory.
 - 5 does not apply. Page size is independent of both the memory size and the number of cores.
 
@@ -235,16 +235,18 @@ These machines scale to far larger processor counts than centralized shared memo
 
 ### NUMA memory allocation
 
-Non-uniform memory access (NUMA) means access time depends on where the data sits: the local slice is fast, a remote slice is slow because the request crosses the network. The lecture quiz calls a NUMA system "distributed memory". Strictly, NUMA usually names distributed shared memory: memory is split into per-core slices as above, but all cores share one physical address space, and a remote slice is reached by an ordinary load or store that the hardware turns into a network request, not by an explicit message. That shared address space is what lets the OS choose which slice holds each page, which is what the quiz asks about.
+Non-uniform memory access (NUMA) means access time depends on where the data sits: the local slice is fast, a remote slice is slow because the request crosses the network. The lecture lists NUMA with UMA as hardware where all cores share one physical address space, so NUMA here means distributed shared memory: memory is split into per-core slices, and any core can reach any slice with an ordinary load or store. The hardware turns a remote access into a network request; the program sends no explicit message. That shared address space is what lets the OS choose which slice holds each page, which is what the quiz asks about.
 
 **Quiz:** How should the OS allocate memory in a NUMA system? Select all that apply.
 1. Place the stack pages of core N in memory slice N.
 2. Place all data pages ever touched by core N in memory slice N.
 3. Place all data pages mostly accessed by core N in memory slice N.
 
-**Answer:** Options 1 and 3 apply; option 2 does not. The general rule is to place each page near the core that uses it, so most accesses stay local and network traffic stays low. A stack is the cleanest case: it belongs to one thread on one core, and the OS knows which, so its pages go in that core's slice. Pages mostly accessed by core N follow the same rule with a majority test. "Ever touched" fails because one access is enough to qualify: a page that cores 1, 2 and 3 each touched once would need to sit in three slices at once, and a page lives in exactly one slice. Applied anyway, the rule could also put more pages in a slice than it can hold.
+**Answer:** Options 1 and 3 apply; option 2 does not. The general rule is to place each page near the core that uses it, so most accesses stay local and network traffic stays low. A stack is the cleanest case: it belongs to one thread on one core, and the OS knows which, so its pages go in that core's slice. Pages mostly accessed by core N follow the same rule with a majority test. "Ever touched" fails because one access is enough to qualify.
 
-Note: the source explanation for rejecting option 2 mentions only the capacity risk and that the data gets "localized" to core N; the main problem, that a page shared by several cores cannot be local to all of them, is left out.
+The failure is easiest to see with one core that initializes all the data. Under the "ever touched" rule every page would go to that core's slice. That slice then becomes the bottleneck, because every other core must reach it over the network, and the data might not fit in it. Placing a page by who accesses it most mostly avoids this. A further reason: a page touched once each by cores 1, 2 and 3 cannot sit in three slices, since a page lives in exactly one slice.
+
+Pages that several cores access are harder than the stack. The OS places them either in the slice of the core that accesses them most, or in a slice that is close to all the cores that use them. The stack is the easy case because only one core ever uses it.
 
 ## A message-passing program
 
@@ -291,7 +293,7 @@ Total traffic is three messages, each carrying one double. All additions are loc
 
 ### What the example shows
 
-The four quarters of the array are private. No core can touch another core's data, so the only way to combine results is an explicit `send()`/`recv()` pair. This is more work for the programmer, but every network access is visible in the source. Network bottlenecks are easy to find because they are exactly the `send()` and `recv()` calls. This is the property that leads programmers of distributed-memory machines to keep communication small.
+The four quarters of the array are private. No core can touch another core's data, so the only way to combine results is an explicit `send()`/`recv()` pair. The programmer must also match every send with a receive. A send that is never received is a problem, and a receive with no matching send blocks forever. This is why core 0 must know it waits for exactly `NUMPROC - 1` partial sums, and why each other core sends exactly one. This is more work for the programmer, but every network access is visible in the source. Network bottlenecks are easy to find because they are exactly the `send()` and `recv()` calls. This is the property that leads programmers of distributed-memory machines to keep communication small.
 
 The `recv()` calls also handle synchronization. Core 0 cannot print until it has received all three partial sums, so it never prints an incomplete total. The shared-memory version has to add this ordering by hand.
 
@@ -366,7 +368,7 @@ One set of notes also calls this "unlike the previous shared-memory version (cf.
 
 ### What the comparison shows
 
-Against the message-passing version, this program has no `send`/`recv` and no step to hand out quarters of the array, since the data is already where every core can reach it. The coordination between cores is visible in the control flow as a lock and a barrier rather than as network calls. The price is that synchronization, which message passing got for free from its receives, now has to be written explicitly, and the barrier bug shows how easy it is to leave out.
+Against the message-passing version, this program has no `send`/`recv` and no step to hand out quarters of the array, since the data is already where every core can reach it. The cores also all run the same steps. Only the final print is restricted to core 0, where the message-passing version needs a different role for core 0 and for the others. The coordination between cores is visible in the control flow as a lock and a barrier rather than as network calls. The price is that synchronization, which message passing got for free from its receives, now has to be written explicitly, and the barrier bug shows how easy it is to leave out.
 
 ## Message passing vs. shared memory
 
@@ -390,11 +392,11 @@ The two correctness and performance rows carry the main trade-off. Message passi
 
 **Quiz:** One core initializes an array; every other core then reads the whole array.
 1. For data distribution, does the message-passing version need MORE, FEWER, or EQUAL lines of code compared with the shared-memory version?
-2. Once distribution is correct, how many lines does synchronization add (making sure the readers wait until initialization is finished)? Answer MORE or EQUAL for message passing, and separately for shared memory.
+2. Once distribution is correct, how many lines does synchronization add (making sure the readers wait until initialization is finished)? Answer 0 or more than 0, separately for message passing and for shared memory.
 
 **Answer:**
-1. MORE. In shared memory the initialized array is already visible to every core, so distribution costs almost no code. In message passing the initializing core must explicitly send the array and each reader must receive it, in the right order.
-2. Message passing: EQUAL. A core cannot receive the data before it has been sent, so the sends and receives already enforce the ordering and no extra code is needed. Shared memory: MORE. Nothing stops a reader from loading the array before the writer finishes, so the program needs explicit synchronization, such as a mutex, a flag, or a barrier.
+1. MORE. In shared memory the initialized array is already visible to every core, so distribution costs no code. In message passing the initializing core must explicitly send the array and each reader must receive it, in the right order.
+2. Message passing: 0 extra lines. A core cannot receive the data before it has been sent, so the sends and receives already enforce the ordering and no extra code is needed. Shared memory: more than 0 lines. Nothing stops a reader from loading the array before the writer finishes, so the program needs explicit synchronization, such as a mutex, a flag, or a barrier.
 
 The result generalizes. Message passing spends code on distributing data and gets synchronization for free as a side effect. Shared memory gets distribution for free and spends code on synchronization. The shared-memory sum program in the previous topic shows the same pattern: it needed a lock around the update of the shared total and, as written, was still missing a barrier.
 
@@ -458,11 +460,13 @@ A chip multi-processor (CMP) puts green and blue on two separate cores at the sa
 
 Fine-grain multi-threading keeps one core but gives each thread its own registers and adds scheduling logic that can switch threads every cycle. When green has nothing ready in a cycle, blue issues instead, so the idle cycles of one thread are filled by the other. In the diagram each cycle still holds instructions from only one thread, but far fewer cycles are wasted, and the combined work finishes faster than with no multi-threading.
 
+Fine-grain multi-threading helps most when one thread idles for a long time, for example on a cache miss. The core can keep issuing instructions from the other thread meanwhile.
+
 ### Simultaneous multi-threading (SMT)
 
 SMT removes the one-thread-per-cycle restriction: instructions from different threads share the slots of the same cycle. In the diagram green is the high-priority thread and blue fills whatever slots green leaves empty, so even fewer slots go idle than with fine-grain switching. Adding a third thread (magenta) fills more of the remaining gaps.
 
-The main gain of SMT is using the issue slots an out-of-order superscalar core would otherwise leave idle. With enough threads, its throughput approaches that of a CMP.
+The main gain of SMT is using the issue slots an out-of-order superscalar core would otherwise leave idle. Two SMT threads on one core can make almost as much progress as two threads on two cores, at a small fraction of the cost.
 
 ### Hardware cost
 
@@ -475,7 +479,7 @@ Costs relative to one core with no multi-threading support:
 | Fine-grain multi-threading | about 1.05x | A slightly more complex fetch stage that selects among per-thread program counters (PCs), and a register file holding one architectural register set per thread |
 | SMT | about 1.1x | The fine-grain additions, plus logic to select instructions from several threads into the scheduling window each cycle and to track which thread an instruction belongs to at commit |
 
-Both sources give the same figures. Why the extra cost is a few percent rather than another core is worked through stage by stage in SMT hardware changes below. The trade is plain: SMT gets close to CMP throughput for about a tenth of the extra hardware, provided there are idle slots to fill.
+The lecture itself says only that the fetch and register-file additions cost about 5%, that SMT costs slightly more than fine-grain because of the logic that tracks which thread an instruction belongs to at commit, and that SMT performs "very, very close to a CMP" at a very small fraction of its cost. The 1.1x figure is not spoken in the lecture; it comes from the course materials. Why the extra cost is a few percent rather than another core is worked through stage by stage in SMT hardware changes below. The trade is plain: SMT gets close to CMP throughput for a small fraction of the extra hardware, provided there are idle slots to fill.
 
 ## SMT vs. dual-core quiz
 
@@ -499,7 +503,7 @@ The quiz figure shows two threads and the core they run on:
 
 ### Putting rough numbers on it
 
-The relative costs from the previous topic (no multi-threading 1x, CMP 2x, SMT 1.1x) make the comparison concrete. Using the best-case effective issue rate per cycle as the performance measure:
+The lecture says only that SMT gives similar performance for almost half the cost of two cores. The relative costs from the previous topic (no multi-threading 1x, CMP 2x, SMT 1.1x) turn that into an illustration. Using the best-case effective issue rate per cycle as the performance measure:
 
 | Configuration | Effective issue per cycle (best case) | Cost | Issue per unit cost |
 |---|---|---|---|
@@ -548,7 +552,7 @@ The lecture figure shows this baseline in light blue with the SMT additions in d
 | Rename | Renamer logic unchanged; one RAT per thread | RAT: yes |
 | RSes, dispatch, execute | None; after renaming, instructions name distinct physical registers, so RSes and execution units are shared | No |
 | ROB | Either one ROB per thread or one shared, interleaved ROB | Usually no |
-| Commit | One ARF per thread, with read ports to update the RSes on broadcast | ARF: yes |
+| Commit | One ARF per thread, with its own write path at commit and its own read ports, because operand values that come from the ARF travel with the instruction and zero in thread 0 is not zero in thread 1 | ARF: yes |
 
 **Fetch.** With two PCs there are two ways to fill a fetch cycle: fetch half the width from each PC every cycle, or fetch the full width from one PC per cycle, choosing a PC each cycle. The second is fine-grain switching at the front end of an SMT core, and real processors typically do it this way. Mixing of threads still happens later, in the RSes.
 
@@ -563,7 +567,7 @@ The lecture figure shows this baseline in light blue with the SMT additions in d
 
 ### Why the cost is modest
 
-Most of the added complexity sits in the extra PCs with their fetch-select logic and in the stages just before the RSes, where the per-thread RATs live; the per-thread ARFs at commit are the other copy. The expensive parts of the core (the RSes, the wakeup and result broadcast, the execution units, and usually the ROB) are not duplicated. Adding a thread therefore adds an increment of cost rather than doubling it for two threads or tripling it for three. This is what puts SMT at roughly 1.1x against 2x for a second core.
+Most of the added complexity sits in the extra PCs with their fetch-select logic and in the stages just before the RSes, where the per-thread RATs live; the per-thread ARFs at commit are the other copy. The expensive parts of the core (the instruction and data caches, the RSes, the wakeup and result broadcast, the execution units, and usually the ROB) are not duplicated. Adding a thread therefore adds an increment of cost rather than doubling it for two threads or tripling it for three. This is what puts SMT at roughly 1.1x against 2x for a second core.
 
 Note: one source writes "registration stations" for reservation stations; it is a typo, and the structure is the reservation station.
 
@@ -575,7 +579,7 @@ SMT lets several threads issue loads and stores in the same cycle, all into one 
 
 A virtually indexed, virtually tagged (VIVT) cache uses the virtual address for both the set index and the tag. The figure shows the virtual address going straight into the D$ and data coming out; the TLB is not on the hit path.
 
-With SMT, thread 0 and thread 1 may send the same virtual address in the same window of cycles, meaning different physical locations. The cache has no notion of which thread sent the address, so a tag match from one thread's line can satisfy the other thread's access. The result is a hit that returns the wrong data.
+With SMT, thread 0 and thread 1 may send the same virtual address in the same window of cycles, meaning different physical locations. The cache has no notion of which thread sent the address, so a tag match from one thread's line can satisfy the other thread's access. The result is a hit that returns the wrong data. For example, both threads keep a stack at the same virtual address. One thread pushes a value and the other pops from what it believes is its own stack, and gets the first thread's value.
 
 A coarse-grain multi-threaded core with a VIVT cache can get away with this by flushing the cache on each thread switch, so only one address space is ever resident. Under SMT there is no switch point: instructions from several threads are in flight in the same cycle, and flushing would discard the live state of every other thread. Flushing is not an option, so VIVT and SMT do not mix without extra tagging.
 
@@ -628,11 +632,9 @@ WS(T0) + WS(T1) - WS(T0, T1) > size(cache)
 
 The subtraction counts shared data once, so the left side is the combined footprint. Threads that share most of their data have a small combined footprint and suffer less.
 
-The bad case is when each thread fits alone, WS(T0) < size(cache), but the pair does not. Run one at a time, each thread hits in the cache. Run together under SMT, both thrash, and SMT can then perform worse than running the threads one after the other. The source describes this case as "under-utilization" of the cache; the actual problem is the combined working sets overflowing a cache that each would fit alone.
+The bad case is when each thread fits alone, WS(T0) < size(cache), but the pair does not. Run one at a time, each thread hits in the cache. Run together under SMT, both thrash, and SMT is then usually significantly worse than running the threads one after the other. The source describes this case as "under-utilization" of the cache; the actual problem is the combined working sets overflowing a cache that each would fit alone.
 
 SMT pays off only when the gain from overlapping the threads' execution is larger than the cost of the extra cache misses.
-
-Note: one source says SMT performs "significantly worse" in this case. How much worse depends on the overflow, the miss penalty, and how much the threads overlap, so "can perform worse" is the accurate claim.
 
 ### Quiz: scheduling by working set
 
@@ -657,4 +659,4 @@ The core supports 4 simultaneous threads and has an 8 KB level 1 (L1) data cache
 | A + C | 10 + 1 = 11 KB | no |
 | B + C | 4 + 1 = 5 KB | yes |
 
-A alone needs 10 KB, which exceeds 8 KB, so A misses no matter what runs beside it. Pairing A with anything adds the partner's misses to A's. Running A alone confines the damage to A. B and C together need 5 KB, which fits, so they gain from SMT overlap without thrashing. Option (e) avoids thrashing too, but it gives up that overlap for B and C. The source's explanation says the cache capacity "exceeds" what all three programs need; it is the reverse, since 15 KB of working sets exceed the 8 KB cache.
+A alone needs 10 KB, which exceeds 8 KB, so A misses no matter what runs beside it. A misses no matter what, so it should take that cost alone. Pairing A with B or C would make B or C miss as well, since the pair no longer fits in 8 KB. Running A alone confines the damage to A. B and C together need 5 KB, which fits, so they gain from SMT overlap without thrashing. Option (e) avoids thrashing too, but it gives up that overlap for B and C. The source's explanation says the cache capacity "exceeds" what all three programs need; it is the reverse, since 15 KB of working sets exceed the 8 KB cache.

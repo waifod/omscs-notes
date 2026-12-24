@@ -15,7 +15,7 @@ Oil has been found far from a gas station, and the question is how to move it.
 
 Three figures accompany the analogy: one with the bucket trip, and two with the pipe, placed beside the text on filling the pipe and on oil arriving once it is full.
 
-The lecture gives two numbers for the bucket: a transfer takes 3 days, and the station needs 4 round trips to fill. It does not total them; the point is that every load repeats the whole trip. With the pipe, the first oil still arrives after 3 days, which is no faster. The gain comes afterwards: once the pipe is full, every additional unit arrives in quick succession because the oil behind it is already on its way.
+The lecture gives two numbers for the bucket: a transfer takes 3 days, and the station needs 4 round trips to fill. Each bucket fills a quarter of the tank, so four trips are needed, and the lecture puts the total at about ten days. The point is that every load repeats the whole trip. With the pipe, the first oil still arrives after 3 days, which is no faster. The gain comes afterwards: once the pipe is full, every additional unit arrives in quick succession because the oil behind it is already on its way.
 
 ### Latency and throughput
 
@@ -230,11 +230,13 @@ At the start of the example, the LW is in A, the first ADD is in D and the secon
 - C3: LW moves to W and writes R1. The first ADD is still in D, and a second bubble enters A. The table assumes a register can be written in W and read in D in the same cycle, so the ADD gets the correct R1 during C3.
 - C4: the first ADD finally moves to A, the second ADD to D, and the next instruction (a multiply, MUL; the next topic replaces it with a jump) is fetched. The two bubbles are now in M and W.
 
+If the register write took the whole of C3, the ADD could not read the new R1 until C4, giving a third bubble. The lecture assumes the write and the read fit in one cycle, for example the write in the first half and the read in the second, which is why the stall is two cycles.
+
 The single dependency on R1 cost two bubbles. The dependent instruction waits two cycles, until the load has passed through the ALU and memory stages and written its register.
 
 ### The CPI of 5/3
 
-The lecture states the result as CPI = 5 cycles / 3 instructions = 1.67, without saying which cycles it counts. One reading that does give 5/3 is to follow the W column forward. LW completes in C3. The two bubbles reach W in C4 and C5. The first ADD, in A at C4, reaches W in C6, and the second ADD, in D at C4, reaches W in C7. The three instructions complete across C3 to C7, which is 5 cycles for 3 instructions: 3 useful cycles plus 2 bubbles. 5 / 3 = 1.666..., which rounds to 1.67. Without the stall the same three would complete in 3 consecutive cycles, CPI 1.
+The lecture counts the three instructions (LW and the two ADDs) over 5 cycles: 3 cycles for the instructions and 2 for the bubbles, so CPI = 5 cycles / 3 instructions = 1.67. Following the W column forward gives the same count. LW completes in C3. The two bubbles reach W in C4 and C5. The first ADD, in A at C4, reaches W in C6, and the second ADD, in D at C4, reaches W in C7. The three instructions complete across C3 to C7, which is 5 cycles for 3 instructions: 3 useful cycles plus 2 bubbles. 5 / 3 = 1.666..., which rounds to 1.67. Without the stall the same three would complete in 3 consecutive cycles, CPI 1.
 
 The 1.67 describes this short window only. Over a whole program the CPI depends on how often such load-use pairs occur, the same way one stall per 5 instructions gave 6 cycles / 5 instructions = 1.2 in the general case.
 
@@ -285,7 +287,7 @@ The figure in the lecture shows this as a pipeline diagram in which `JUMP` follo
 
 The lecture gives the result as CPI = 4 cycles / 2 instructions = 2.
 
-Caveat: the lecture does not say which cycles and instructions the 4 and 2 count. One consistent reading is the fetch stage from C4 to C7: in those 4 cycles it delivers `JUMP`, `SUB`, `ADD` and `SHIFT`, and only `JUMP` and `SHIFT` are useful, so 4 / 2 = 2. Counting completions in W over the same cycles gives the same ratio: two bubbles, then the two `ADD` instructions, so 2 instructions in 4 cycles. Under the fetch reading the jump costs 2 extra cycles, one per flushed instruction, because it resolves in the third stage. This is an interpretation, not something the table states.
+The lecture counts the `JUMP`, the two bubbles that follow it, and the next correct instruction (`SHIFT`): 4 cycles for 2 instructions, so CPI = 4 / 2 = 2. The jump costs 2 extra cycles, one per flushed instruction, because it resolves in the third stage.
 
 ### Takeaways
 
@@ -343,11 +345,13 @@ Note: one source says a taken branch causes "at least two" bubbles in this pipel
 
 In a pipeline with more than five stages the branch is usually resolved later, so more wrong-path instructions are in flight when the mistake is found and more get flushed. The penalty per taken branch grows with depth, and deep pipelines are the norm in modern processors. The remedy is to guess better. **Branch prediction**, covered later in the course, predicts the branch outcome and target so the fetch stage usually fetches the right instructions, which cuts the penalty or nearly removes it.
 
+Two other factors also raise the CPI penalty: the fraction of instructions that are branches, and the fraction of those that are taken. Branch prediction attacks the fraction of branches that cost the full penalty.
+
 ### Quiz
 
 **Quiz:** A pipeline has 10 stages. 25% of all instructions are branches or jumps that are taken. The correct target is known in stage 6. Nothing else stalls. What is the CPI?
 
-**Answer:** 2.25. When the target is known in stage 6, stages 1 to 5 hold five wrong-path instructions, so each taken branch costs 5 bubbles. The 25% is already the taken fraction, so there is no separate taken probability to multiply in: CPI = 1 + 0.25 x 5 = 1 + 1.25 = 2.25.
+**Answer:** 2.25. When the target is known in stage 6, stages 1 to 5 hold five wrong-path instructions, so each taken branch costs 5 bubbles. The 25% is already the taken fraction, so there is no separate taken probability to multiply in: CPI = 1 + 0.25 x 5 = 1 + 1.25 = 2.25. The total of 10 stages does not matter. Only the stage that resolves the branch (6) sets the penalty.
 
 A CPI of 2.25 means the pipeline finishes 1 / 2.25, about 0.44 instructions per cycle, against 1 for the ideal case. Branches alone cut throughput by more than half. This is the argument for branch prediction in one number.
 
@@ -394,7 +398,7 @@ Both read R3. In either order, both get the same correct value of R3, so the pai
 
 ### Quiz
 
-**Quiz:** For this program, mark which of RAW, WAR and WAW apply to each pair: I1 to I2, I1 to I3, I1 to I4, I2 to I3. (The lecture figure shows this program with the dependency table to fill in; the I1 to I2 row was given as a freebie.)
+**Quiz:** For this program, mark which of RAW, WAR and WAW apply to each pair: I1 to I2, I1 to I3, I1 to I4, I2 to I3. (The lecture figure shows this program with the dependency table to fill in; the I1 to I2 row and the RAW cell for I1 to I3 were given, which leaves eight cells to work out.)
 
 ```mips
 MUL R1, R2, R3   # I1
@@ -515,9 +519,11 @@ XOR reads R1 (written by ADD) and R7 (written by MUL).
 - ADD to XOR via R1: three instructions sit between them. ADD wrote R1 in W the cycle before C1 and has left the pipeline, so XOR reads the correct value. No hazard.
 - MUL to XOR via R7: two instructions sit between them. In C1, MUL writes R7 in W in the same cycle that XOR reads it in D. If MUL writes late in the cycle and XOR reads early, XOR gets the stale value. This is a potential hazard; whether it bites depends on the timing within the cycle. The stall example earlier in this lesson took the favourable case, write in the first half of the cycle and read in the second, which is why its ADD could read R1 in C3. Under that design two instructions of separation are enough; without it, three are needed.
 
+The lecture's rule: in this pipeline a true dependence is not a hazard when three or more instructions sit between producer and consumer, and is a hazard when fewer than three do. So MUL to XOR, with two between, is a hazard. This treats a write and a read in the same cycle as unsafe. The stall example earlier in this lesson assumed the favourable timing instead.
+
 The arithmetic behind the rule: if the consumer is d instructions after the producer, it reaches D in the cycle the producer is d stages past D. The producer reaches W three stages after D. With d = 4 (three instructions between), the read comes one cycle after the write. With d = 3 (two between), they coincide. With d = 1 or 2, the read comes first. (The same program also has adjacent pairs of this kind, MUL to SUB via R7 and SUB to DIV via R4; the example ignores them.)
 
-So this pipeline is guaranteed to avoid true-dependency hazards when three or more instructions separate the producer from the consumer, and avoids them with two in between only if the register file writes before it reads within a cycle.
+So this pipeline avoids true-dependency hazards when three or more instructions separate the producer from the consumer. With two in between it avoids them only if the register file writes before it reads within a cycle, which the lecture's rule does not assume.
 
 Note: another source says a dependency "3 instructions apart" may not cause a hazard. Its reason, that the result is written before the dependent instruction reads it, matches three instructions in between, and in that case the write precedes the read every time, so the guarantee is firm. The uncertainty applies only to the two-between case. A third source explains the rule by saying the consumer is still being fetched when the producer "executes and writes". That is loose: the producer executes in A well before the consumer is fetched. The precise picture is that the consumer is in F while the producer is in W, and the consumer reads in D the next cycle.
 
@@ -548,6 +554,8 @@ MUL R7, R1, R8  # I4
 
 **Quiz:** For each pair I1 to I2, I1 to I3 and I1 to I4, is there a dependency, and is it a hazard?
 
+The lecture says these three RAW dependencies through R1 are the only dependencies in the program.
+
 **Answer:** All three pairs have a dependency; only I1 to I2 is a hazard.
 
 ### Dependencies
@@ -572,7 +580,7 @@ Taking each pair in turn:
 
 The pattern: in this pipeline the write happens one stage after the read, so only the instruction immediately behind the producer can collide with it. Compare the five-stage pipeline of the previous topic, where the gap between read and write is larger and a dependent instruction needs three instructions of separation to be safe, or two if the register file writes before it reads within a cycle.
 
-A side observation the quiz does not ask about: DIV reads R7 and MUL later writes R7, a WAR dependency between I3 and I4. In this in-order pipeline MUL writes R7 in S3 during C4, well after DIV read it in C2, so it is not a hazard either.
+A side observation the quiz does not ask about: DIV reads R7 and MUL later writes R7, a WAR dependency between I3 and I4. In this in-order pipeline MUL writes R7 in S3 during C4, well after DIV read it in C2, so it is not a hazard either. This conflicts with the lecture's statement that the three RAW dependencies are the only ones, so the register numbers on the slide may differ from the program as written here.
 
 ### The general point
 
@@ -698,7 +706,7 @@ Note: the source's cycle table puts the flushed I2 and I3 in W and M in its firs
 
 The pipelines in this lesson have an ideal CPI of 1: when the pipeline is full and nothing goes wrong, one instruction finishes every cycle. Later lessons cover processors that issue several instructions per cycle, and those can reach a CPI below 1. Each pipeline design has its own ideal CPI that it aims for.
 
-Note: one source says these later pipelines have "a CPI higher than 1" because they execute more than one instruction per cycle. That is backwards. Finishing more than one instruction per cycle means fewer than one cycle per instruction, so CPI drops below 1.
+Note: the lecture says the ideal CPI of these later pipelines is "larger than one", and one source says they have "a CPI higher than 1", because they execute more than one instruction per cycle. That is backwards. Finishing more than one instruction per cycle means fewer than one cycle per instruction, so CPI drops below 1.
 
 ### The tradeoff
 
@@ -713,7 +721,7 @@ The Iron Law ties these together:
 execution time = number of instructions x CPI x cycle time
 ```
 
-For a fixed program the instruction count does not change, so execution time moves with the product CPI x cycle time. A higher CPI hurts; a shorter cycle helps. The stage count is chosen to minimize that product.
+For a fixed program the instruction count does not change, so execution time moves with the product CPI x cycle time. A higher CPI hurts; a shorter cycle helps. The stage count is chosen to minimize that product. Too few stages gives a long cycle time; too many gives a high CPI.
 
 ### Where the optimum lands
 
@@ -726,7 +734,7 @@ The lecture figures plot execution time against the number of stages; one source
 | Deep (30 to 40) | Short | Higher | Minimum | High |
 | Deeper still | Shorter still | Hazards dominate | Rising again | Higher |
 
-Execution time falls at first, because the shorter cycle more than pays for the few extra hazards. Past some point the hazards win and execution time climbs. One source notes the curve can have local minima, where a cut in cycle time happens to arrive without new hazards. For modern processors, the performance-only optimum sits around 30 to 40 stages, which is a deep pipeline.
+Execution time falls at first, because the shorter cycle more than pays for the few extra hazards. Past some point each extra stage shortens the cycle by less, while the hazard penalty keeps growing, so execution time climbs again. One source notes the curve can have local minima, where a cut in cycle time happens to arrive without new hazards. For modern processors, the performance-only optimum sits around 30 to 40 stages, which is a deep pipeline.
 
 Performance is not the only cost. More stages means more cycles per second, and each cycle drives more pipeline latches, the registers between stages that hold intermediate results. Each latch spends energy every cycle. Power therefore rises quickly with stage count. Counting both performance and power, modern processors settle on about 10 to 15 stages: somewhat slower than the 30 to 40 stage optimum, at a much lower power bill.
 

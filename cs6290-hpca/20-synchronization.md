@@ -185,7 +185,7 @@ The naive lock failed because its test (`lock_var == 0`) and its set (`lock_var 
 
 ### Types of atomic instruction
 
-The lecture slide on atomic instructions lists two kinds: atomic exchange and test-and-write. The text counts three main types, adding load linked / store conditional (LL/SC). These do not disagree; the slide shows the first two, and LL/SC gets its own topic later. Test-and-write is covered in the next topic.
+The lecture slide on atomic instructions lists two kinds: atomic exchange and test-and-write. The lecture and the text both count three main types, the third being load linked / store conditional (LL/SC); the lecturer introduces it in the video after test-and-write. These do not disagree; the slide shows the first two, and LL/SC gets its own topic later. Test-and-write is covered in the next topic.
 
 ### Atomic exchange
 
@@ -268,17 +268,19 @@ This analysis treats a failed TSTSW as a plain read. Whether a real cache handle
 
 ### Test-and-set (TSET) quiz
 
-Test-and-set (TSET) is defined the same way, with a general address `Addr` (again usually a register plus an offset):
+Test-and-set (TSET) is defined similarly, except that it writes the constant 1. It takes a register and a general address `Addr` (again usually a register plus an offset):
 
 ```c
 // TSET R1, Addr
 if (Mem[Addr] == 0) {
-  Mem[Addr] = R1;
+  Mem[Addr] = 1;     // always writes the constant 1
   R1 = 1;
 } else {
   R1 = 0;
 }
 ```
+
+Unlike TSTSW, which writes whatever R1 holds, TSET always writes 1, so the lock loop does not need to set R1 to 1 before each attempt.
 
 The quiz slide shows a `lock()` skeleton with one blank line inside the loop, with the answer filled in.
 
@@ -295,7 +297,7 @@ lock(mutex_type &lock_var) {
 
 **Answer:** `TSET R1, lock_var`. TSET writes only when `lock_var` is 0. If it reads 1, the lock is held, so it writes nothing, R1 becomes 0, and the loop retries. When it finds 0, R1 becomes 1 and the loop exits.
 
-Note: the given answer has a hole. R1 is 0 on entry and after every failed TSET, so a successful TSET stores 0 into `lock_var`, and the lock never reads as taken. Under the definition above the loop needs R1 = 1 before each TSET, as in the TSTSW `do`/`while` loop. A classic test-and-set that always stores 1 avoids the problem.
+R1 is 0 on entry and stays 0 after each failed TSET, so the loop keeps retrying. A successful TSET writes 1 into `lock_var` and sets R1 to 1, which ends the loop. Because TSET writes the constant 1, starting with R1 = 0 is safe.
 
 ### The remaining problem
 
@@ -347,7 +349,7 @@ If several threads run this at once, the first one to reach its SC with an intac
 
 Note: one source describes the threads as competing "for `R1`". R1 is a private register in each thread; what they compete for is a successful SC to `var`.
 
-The caveat: this works for a read-modify-write of one variable. A critical section that updates several variables cannot be covered by one LL/SC pair, so it still needs a real lock.
+The caveat: this works for a read-modify-write of one variable. A critical section that updates several variables cannot be covered by one LL/SC pair, so it still needs a real lock. LL/SC can still be used to build that lock, without the complicated algorithms from earlier. The next quiz does exactly that.
 
 ### Quiz: lock() with LL/SC
 
@@ -527,12 +529,12 @@ A lock lets one thread at a time into a critical section. A barrier makes every 
 
 A program often has a parallel section in which several threads do independent work at the same time. The lecture figure shows a few threads running side by side, then all of them converging on one line labeled as the barrier, after which the combined result is used.
 
-The standard example is summing a shared array. The array is cut into sub-arrays, one per thread, and each thread adds up the numbers in its own sub-array and folds its partial sum into a shared `sum`. The total is only meaningful once every thread has finished its part. Two follow-ups are possible:
+The standard example is summing a shared array. The array is cut into sub-arrays, one per thread, and each thread adds up the numbers in its own sub-array. The total is only meaningful once every thread has finished its part. Two follow-ups are possible:
 
 | After the parallel section | What must hold first |
 |---|---|
-| One thread runs `print(sum)` | Every partial sum has been added |
-| All threads read `sum` for further computation | Every partial sum has been added before any thread reads it |
+| One thread, for example thread 0, forms the total and runs `print(sum)` | Every thread has finished adding up its own part |
+| All threads use the total | Every thread has finished its own part before any thread uses the total |
 
 In both cases something has to guarantee that the work is complete before the result is touched. That something is the barrier.
 

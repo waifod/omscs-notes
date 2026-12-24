@@ -8,7 +8,7 @@ The course covers three things: how a modern processor core works, how cores rea
 
 In the ordinary sense, architecture is designing a building that suits its purpose. An apartment block, a family house and an office building have different needs, so they get different designs.
 
-**Computer architecture** is the same idea applied to computers: designing a computer that suits its purpose. A desktop, a laptop and a phone have different purposes, so each needs a different architecture.
+**Computer architecture** is the same idea applied to computers: designing a computer that suits its purpose. A desktop, a laptop and a phone have different purposes, so each needs a different architecture. A desktop has room for more power, a laptop gets some computing power in a constrained space, and a phone favors battery life and light weight while still being able to browse the web.
 
 The lecture's opening figure illustrates the analogy, with building types (apartment building, house, office building) on one side and computer types (desktop, laptop, mobile device) on the other. The examples are parallel lists, not one-to-one pairs.
 
@@ -68,19 +68,21 @@ Caveat: Moore's Law is an observed trend, not a physical law. One source links a
 
 The lecture asks what doubling at processor rates would look like if applied to something else, and compares maximum train speed with processor speed in 1971 and 2007. The figure is a small table: rows for 1971 and 2007, columns for train speed and processor speed.
 
-**Quiz:** If maximum train speed had doubled at the same rate as processor speed between 1971 and 2007, how fast would trains go? How does that compare with the Voyager-1 probe, the fastest human-built object, at about 62,000 km/h? How much did train speed actually improve?
+**Quiz:** In 1971 the train speed record was 380 kilometers per hour (km/h), held by the French TGV (Train à Grande Vitesse, a high-speed train). If maximum train speed had doubled at the same rate as processor speed between 1971 and 2007, how fast would trains go? How does that compare with the Voyager-1 probe, the fastest human-built object, at about 62,000 km/h? How much did train speed actually improve?
 
 **Answer:** Work it step by step.
 
 1. Elapsed time: 2007 - 1971 = 36 years.
 2. Doublings at one per two years: 36 / 2 = 18.
 3. Growth factor: 2^18 = 262,144.
-4. Starting speed: the source does not state one, but 99,614,720 / 262,144 = 380 exactly, so the answer presumably assumes a 1971 maximum train speed of 380 km/h.
+4. Starting speed: 380 km/h, given in the lecture.
 5. Result: 380 km/h x 262,144 = 99,614,720 km/h, which reproduces the source's answer.
 6. Against Voyager-1: 99,614,720 / 62,000 is about 1,607, so the hypothetical train would be roughly 1,600 times faster than the fastest probe ever built.
 7. Reality: over those 36 years maximum train speed did not even double, a factor below 2^1.
 
 The point is that sustained doubling compounds into numbers no other technology comes close to. Processors managed it; trains did not.
+
+The lecture also says that a train doubling its speed like a processor since 1971 would have reached Voyager-1's speed by 1996. The arithmetic gives about 1986: 62,000 / 380 is about 163, which is about 7.35 doublings, or about 15 years at one doubling per two years.
 
 Note: the source writes "2^18 km/h" as the answer, but 2^18 is only the growth factor (262,144); the 99,614,720 km/h figure is that factor times the 380 km/h starting speed.
 
@@ -98,7 +100,7 @@ The memory wall is a side effect of Moore's Law. Transistor scaling helps the pr
 | Memory capacity | gigabytes in a module of the same size | about 2x |
 | Memory latency | time to complete one memory operation | about 1.1x |
 
-The processor and memory capacity both follow the doubling that Moore's Law predicts. Latency does not. Each two-year period the processor asks for data roughly twice as fast, while memory answers only about 10% faster. The gap between processor speed and memory latency therefore widens every period, and it compounds. That widening gap is the memory wall.
+The processor and memory capacity both follow the doubling that Moore's Law predicts. Latency does not. Each two-year period the processor asks for data roughly twice as fast, while memory answers only about 10% faster. The gap between processor speed and memory latency therefore widens every period, and it compounds. That widening gap is the memory wall. The gap matters because the processor must access memory every so many instructions, so a processor that is much faster than memory spends more and more of its time waiting.
 
 To give the numbers a sense of scale (this calculation is an illustration, not from the lecture): over 10 years there are five two-year periods. Processor speed grows by 2^5 = 32x. Latency improves by 1.1^5 = 1.61x. The processor is then about 32 / 1.61 = 19.9 times faster relative to memory than it was at the start.
 
@@ -106,7 +108,7 @@ To give the numbers a sense of scale (this calculation is an illustration, not f
 
 Caches are how processors cope with the wall. A cache is a small, fast memory close to the processor that holds recently used data. Most accesses find their data in the cache (a hit) and never wait for main memory. Only the misses go to the slow main memory.
 
-The lecture pictures this as a staircase built against the wall. Each cache level is a step that is faster to reach than the one below it, and a cache miss lands at the bottom of the stairs, where access is slowest. The figure shows two curves over time: one for processor speed and memory capacity, rising steeply, and one for memory latency improvement, rising slowly, with the space between them growing. The stairs sit in that space.
+The lecture calls caches stairs over the memory wall. The processor mostly talks to fast caches, and only the rare accesses that miss in the cache go to slow main memory. The lecture figure shows two curves over time: one for processor speed and memory capacity, rising steeply, and one for memory latency improvement, rising slowly, with the space between them growing.
 
 The stairs have to keep growing. If memory latency keeps improving at 1.1x while the processor doubles, cache performance must improve every generation just to hold the effective gap steady. Cache design is therefore a standing part of processor design, and later lessons treat it in detail.
 
@@ -130,21 +132,22 @@ The lecture compares two designs that a new technology generation might offer, e
 | A | 2x | 1x | 1x |
 | B | 1.1x | 0.5x | 0.5x |
 
-Option A doubles speed and leaves cost and power where they were. Option B gives up almost all of the speed gain, only 10% faster, but halves both cost and power. Neither is better in general. For example, a desktop built for raw speed might favor A, while a phone or an embedded device might favor B. Improvement does not always mean "faster". Even when a full 2x speedup is not available, a smaller speed gain combined with lower cost and power is still a real improvement. The right mix depends on the kind of computer being designed.
+Option A doubles speed and leaves cost and power where they were. Option B gives up almost all of the speed gain, only 10% faster, but halves both cost and power. Neither is better in general. For example, a desktop built for raw speed might favor A, while a phone or an embedded device might favor B. Improvement does not always mean "faster". Even when a full 2x speedup is not available, a smaller speed gain combined with lower cost and power is still a real improvement. The right mix depends on the kind of computer being designed. Options A and B are two points; many in-between mixes are possible.
 
 ### The laptop processor quiz
 
-The quiz lists five hypothetical laptop processors, from slowest to fastest: Crawlium, Slowium, Laptium, Fastium and Burnium. A figure gives each one a relative speed, expected battery life, weight and cost. Moving down the table, speed rises while battery life gets shorter and weight and cost go up.
+The quiz lists six hypothetical laptop processors, from slowest to fastest: Crawlium, Slowium, Laptium, Fastium, Hotium and Burnium. A figure gives each one a relative speed, expected battery life, weight and cost. Moving down the table, speed rises while battery life gets shorter and weight and cost go up.
 
-- Laptium is a reasonable balance: decent speed with acceptable battery life, weight and cost.
-- Slowium gives up some speed for a comparable gain in the other three.
-- Toward the bottom, each further speed gain costs far more in battery life, weight and price than it returns.
+- Crawlium: very little performance, very long battery life, extremely light, dirt cheap.
+- Slowium: much more performance, half the battery life of Crawlium, four times as heavy as Crawlium, about three times the cost.
+- Laptium: twice the performance of Slowium, 5 hours of battery life, twice as heavy as Slowium, about $100. A laptop built with it would cost about $1,000, so this is reasonable.
+- Fastium: faster still, much shorter battery life (likely kept plugged in), about 1 pound, $200. Heavy, but not unreasonable.
+- Hotium: faster again, 15 minutes of battery, 3 pounds, $500.
+- Burnium: twice the performance of Hotium (about four times Laptium), 2 minutes of battery, 20 pounds including the heat sink, $5,000. Not portable; a dropped laptop loses about $15,000.
 
-**Quiz:** Of Crawlium, Slowium, Laptium, Fastium and Burnium, which laptop processor is the worst?
+**Quiz:** Of Crawlium, Slowium, Laptium, Fastium, Hotium and Burnium, which laptop processor is the worst?
 
-**Answer:** Burnium. It has the highest speed, but it buys that speed with the worst battery life, weight and cost in the table, so the extra speed is not worth what it gives up. The middle designs beat both extremes. Of the two extremes, Crawlium at least has uses in embedded or simple handheld devices, where speed matters little. The fastest processor in the table is also the worst one, which is the point of the exercise.
-
-Note: one source says the losses outpace the speed gains "beginning with Fastium" and then lists Laptium and Fastium as the better middle designs. Read literally, the two statements conflict. Fastium sits in the middle three of the five rows and the answer only condemns the extremes, so the consistent reading is that Fastium is still a middle design and the bad trade sets in on the step from Fastium to Burnium.
+**Answer:** Burnium. It has the highest speed, but it buys that speed with the worst battery life, weight and cost in the table, so the extra speed is not worth what it gives up. The middle designs beat both extremes, so the lecture eliminates them first. Laptium and Slowium are reasonable, and Fastium is not an unreasonable laptop. That leaves the two extremes. Crawlium has about one tenth of Laptium's performance, but it has long battery life, small size and low cost, so some people would want it, and it has uses in embedded or simple handheld devices where speed matters little. Burnium is unusable as a laptop. The fastest processor in the table is also the worst one, which is the point of the exercise.
 
 ## Dynamic vs. static power and the active power formula
 
@@ -186,7 +189,7 @@ Two years on, Moore's Law lets the same processor be built at half the area. Tra
 
 **Voltage.** Smaller transistors can also hold the old speed at a lower supply voltage. Lowering V to 0.8x lowers P to 0.8^2 = 0.64x.
 
-These two levers pull against each other. A large frequency increase needs the voltage kept at its old level, or even raised slightly, and a deep voltage cut makes a faster clock difficult. A realistic design splits the difference, lowering V to 0.9x rather than 0.8x and raising f to 1.1x rather than 1.25x:
+These two levers pull against each other. A large frequency increase needs the voltage kept at its old level, or even raised slightly, and a deep voltage cut makes a faster clock difficult. A realistic design splits the difference: it lowers V only a little and raises f only a little. The lecture says only that voltage is lowered "a little", that f rises by 1.1x rather than 1.25x, and that power ends at about 90% of the old value. A V of 0.9x with f of 1.1x reproduces that:
 
 ```
 V_new = 0.9 * V_old
@@ -216,7 +219,7 @@ The supply voltage plays the role of the pressure that holds the valve shut; in 
 
 ### Leakage has more than one source
 
-Leakage through the transistor itself, the path the faucet picture describes, is only one contributor. Modern transistors are tiny enough that other parts of the device leak as well. The lecture extends the analogy with "sub-faucets": smaller valves inside the transistor that are themselves leaky, plus "back pressure" from the main valve that pushes current out through yet other paths. The practical point is that static power is the sum of many leakage mechanisms, not a single one. For reasoning about voltage, the lecture says the details of these mechanisms can be set aside: what counts is that static and dynamic power "compete" over the supply voltage, pulling it in opposite directions, so total power has an optimum at some intermediate level.
+Leakage through the transistor itself, the path the faucet picture describes, is only one contributor. Modern transistors are tiny enough that other parts of the device leak as well. The lecture extends the faucet picture: because the transistors are so small, the control side of the faucet, the part that builds up the pressure, also leaks. So there are several other sources of static power besides the leakage through the main valve. The practical point is that static power is the sum of many leakage mechanisms, not a single one. For reasoning about voltage, the lecture says the details of these mechanisms can be set aside: what counts is that static and dynamic power "compete" over the supply voltage, pulling it in opposite directions, so total power has an optimum at some intermediate level.
 
 ### Total power and the optimal voltage
 
@@ -238,7 +241,7 @@ The lecture's plot of power against supply voltage shows this: a dynamic power c
 
 ### Why this matters now
 
-In older designs, static power mattered less, so lowering the voltage mostly bought dynamic power savings. Modern processors have already pushed voltage down to roughly the point where static power starts to dominate. Lowering it further would cut dynamic power but add more leakage than it saves. Designers therefore cannot keep shrinking voltage to get power improvements; they have to balance the two terms.
+In older designs, static power mattered less, so lowering the voltage mostly bought dynamic power savings. Modern processors have already pushed voltage down to roughly the point where static power becomes a problem. Lowering it further would cut dynamic power but add more leakage than it saves. Designers therefore cannot keep shrinking voltage to get power improvements; they have to balance the two terms.
 
 ## Active power quiz
 
@@ -257,7 +260,7 @@ The processor draws 30 W at 1.0 V and 2 GHz. A table gives, for each supported f
 | Slowest | 1.8 GHz | 0.9 V |
 | Fastest | 3 GHz | 1.5 V |
 
-Intermediate frequencies sit between these, each with its own minimum voltage. Higher frequency needs higher voltage, which is the whole difficulty.
+Higher frequency needs higher voltage, which is the whole difficulty. Frequency can be set from 1.8 to 3.0 GHz in steps of 0.2 GHz and voltage from 0.9 to 1.5 V in steps of 0.1 V. Each 0.2 GHz step needs 0.1 V more: 1.8 GHz at 0.9 V, 2.0 GHz at 1.0 V, 2.2 GHz at 1.1 V, and so on up to 3.0 GHz at 1.5 V. A frequency may also run at any voltage above its minimum (2 GHz at 1.5 V is allowed), but that wastes power, so the most efficient setting uses the minimum voltage for its frequency.
 
 **Quiz:** What is the power at the most power-efficient setting?
 
@@ -327,6 +330,8 @@ The yield figure shows this with two wafers carrying the same defects:
 
 Only chips with complete, defect-free shapes count as working. The partial, rounded chips along the wafer edge are not usable and are not counted as working chips. That edge loss also grows with chip size, since a large chip is less likely to fit wholly inside the circle.
 
+Worked example from the lecture: the same wafer has 2 defects. Cut into small chips, it holds 64 complete chips, 62 of them working, so yield = 62 / 64, about 97%. Cut into large chips, it holds 8 complete chips, 6 working, so yield = 6 / 8 = 75%. Larger chips give fewer chips per wafer and a lower yield. The count of chips on the wafer includes only complete chips; partial chips at the edge are not counted.
+
 Note: one source writes "silicone wafers" throughout. The material is silicon, the element; silicone is a rubbery polymer.
 
 ## Fabrication cost example and Moore's Law choices
@@ -365,26 +370,28 @@ Note: one source writes `chip cost = wafer cost / fabrication yield`. Dividing $
 | Large (4x small) | 96 | 10 | 86 | $5000 / 86 = $58.14 | 390 / 86 = 4.53 |
 | Huge (4x large) | 20 | 9 | 11 | $5000 / 11 = $454.55 | 390 / 11 = 35.45 |
 
-Note: two sets of notes list $12.80 for the small chip and $58.20 for the large one; the third gives the example only as an image. $5000 / 390 is $12.82 and $5000 / 86 is $58.14, so the large value is a miscalculation and the small one a loose rounding. The listed relative costs of 4.55 and 35.51 follow from the listed values; the exact ratios are 390 / 86 = 4.53 and 390 / 11 = 35.45. The huge row's $454.55 is correct.
+Note: two sets of notes list $12.80 for the small chip and $58.20 for the large one; the third gives the example only as an image. $5000 / 390 is $12.82 and $5000 / 86 is $58.14, so the large value is a miscalculation and the small one a loose rounding. The listed relative costs of 4.55 and 35.51 follow from the listed values; the exact ratios are 390 / 86 = 4.53 and 390 / 11 = 35.45. The huge row's $454.55 is correct. The lecture itself says $12.80 and $58.20 and calls the large chip's cost "about five times" the small one's. Exact division gives $12.82, $58.14 and a ratio of 4.53, so treat the lecture's figures as rounded.
 
 Three details in the table deserve a closer look.
 
 - **Chips per wafer fall faster than area grows.** Four times the area would naively give 400 / 4 = 100 large chips, but the wafer holds 96. Four times again would give 96 / 4 = 24 huge chips, but it holds 20. Wafers are round and chips are rectangular, so bigger chips waste more of the curved edge, and partial chips at the edge do not count.
-- **Nine lost chips, not ten, on the huge wafer.** With only 20 chips, two of the 10 defects are likely to hit the same chip. The example assumes exactly that, so 9 chips are lost and 11 survive. The sources differ slightly on the defect count: one says "10 defects", another "about 10"; the 9 in the huge row is consistent with either reading.
+- **Nine lost chips, not ten, on the huge wafer.** With only 20 chips, two of the 10 defects are likely to hit the same chip. The example assumes exactly that, so 9 chips are lost and 11 survive. The lecture states 10 defects on each wafer.
 - **A column label is misleading.** One source heads the chips-per-wafer column "Working Chips Quantity", but the column holds every chip on the wafer before defects are subtracted. The working count is the next step.
 
 ### What the numbers say
 
 A large chip has 4 times the area of a small one and costs about 4.5 times as much. A huge chip has 16 times the area and costs about 35 times as much. Cost per chip grows faster than chip area, because bigger chips both fit fewer per wafer and lose a larger fraction of those to defects. The intuition from the previous section, that cost looks linear in size but is worse, now has a number attached.
 
+The lecture's point is that the larger the chip, the more sensitive cost is to chip size. Small to large: 4x the area, about 4.5x the cost. Large to huge: 4x the area, $454.55 / $58.14, about 7.8x the cost. The lecture says "almost ten times"; the arithmetic gives about 7.8, and either way it is far above 4.
+
 ### Two ways to spend Moore's Law
 
 Moore's Law gives twice the transistors in the same area every 18 to 24 months. Combined with the cost curve above, a designer can use that gain in one of two ways:
 
-1. **Smaller chip, same performance, lower cost.** Build last generation's design in a fraction of the area. Because cost falls faster than area, the savings are large. This suits phones, watches and other small consumer devices.
+1. **Smaller chip, same performance, lower cost.** Build last generation's design in a fraction of the area. Because cost falls faster than area, the savings are large. This suits phones, watches and other small consumer devices. Example: early phones were not smart because the processor a smartphone needs was too large and costly; once it became small and cheap enough, smartphones appeared. The same happened with watches.
 2. **Same area, more performance, same cost.** Keep the chip size, and therefore the cost, fixed and fill the area with more transistors. This suits high-performance processors.
 
-In short, small chips stay cheap and get more capable, while large chips stay at the same size and price and get faster.
+In short, option 1 keeps the same functionality and makes the chip much cheaper, while option 2 keeps the same area and cost and makes the chip faster and more capable. Whatever functionality we want will eventually be small enough and cheap enough to fit into the device we want it in; the only question is how long we wait.
 
 ## Manufacturing cost quiz and lesson outro
 

@@ -24,7 +24,7 @@ Two memory technologies matter here: SRAM and DRAM. The lecture introduces them 
 
 ### What "random access" means
 
-Both are random access memories: any location can be reached directly by its address. The alternative is sequential access, as on a tape, where reaching an address means scanning past everything before it. "Random" here means arbitrary: any address can come next, at the same cost.
+Both are random access memories: any location can be reached directly by its address. The alternative is sequential access, as on a tape, where reaching an address means scanning past everything before it. "Random" here means arbitrary: any address can come next without scanning past the others. It does not mean every access takes the same time; fast page mode, later in this lesson, makes some DRAM accesses much faster than others.
 
 ### How they differ
 
@@ -212,7 +212,7 @@ Bitlines are long, and the cells driving them are weak:
 - An SRAM cell pulls the bitline slowly toward 0 or 1. Waiting for it to swing the whole line takes too long.
 - A DRAM cell dumps a small capacitor onto the long bitline. The voltage moves, but only slightly, far short of a full 0 or 1.
 
-The bitlines connect to sense amplifiers, which detect these small changes and amplify them to full logic levels. Each bitline gets powerful circuitry, so the sense amplifier block is larger than a whole row of cells. There is only one such block per array, shared by every row, not one per cell, so the area is paid once per array.
+The bitlines connect to sense amplifiers, which detect these small changes and amplify them to full logic levels. Each bitline gets powerful circuitry, so the sense amplifier block is larger than a whole row of cells. There is one sense amplifier at the end of each bitline, shared by every cell on that bitline, not one per cell, so the area is paid once per bitline.
 
 ### Row buffer and column decoder
 
@@ -259,7 +259,7 @@ Note: one source calls T/N a "frequency". T/N is the interval between row refres
 
 ### Cost of refresh
 
-Modern DRAM has many rows and a refresh period well under one second, so the chip performs many row refreshes every second. A refresh occupies the array just like a read, and no data read can proceed while it runs. Refresh is a steady deduction from the bandwidth available to the processor; the refresh quiz in the next topic puts a number on it.
+Modern DRAM has many rows and a refresh period well under one second, so the chip performs many row refreshes every second. A refresh uses the row decoder, the sense amplifiers and the row buffer, the same parts a read needs, so no data read can proceed while it runs. Refresh is a steady deduction from the bandwidth available to the processor; the refresh quiz in the next topic puts a number on it.
 
 ## Memory refresh quiz
 
@@ -501,17 +501,15 @@ A red box in the same figure marks the memory controller moved onto the processo
 
 ### What the latency includes
 
-The memory latency L3 sees is the sum of every step on the round trip: the FSB transfer, the controller's processing, the operations on the DRAM module, and the return path back to L3. The DRAM access itself is only part of it. The rest is a non-trivial share of the total.
-
-The links on the two sides of the memory controller need not run at the same speed or frequency. This mismatch adds variation to the latency on top of its size.
+The memory latency L3 sees is the sum of every step on the round trip: sending the request over the FSB; the controller working out what to do; sending the page open to the right DRAM module, then the read and the column address; and moving the data back over the memory channel. An L3 miss asks for a whole cache line, so the data transfer itself takes a while. The controller then reads the data at the channel's bus frequency and sends it to the processor over the FSB at a different data rate, and the processor chip puts the line together and fills L3. The DRAM access itself is only part of this; the rest is a significant share of the total.
 
 ### Integrating the memory controller
 
-More recent processors put the memory controller on the processor chip. The FSB disappears, replaced by on-chip wiring, and requests go straight from the integrated controller through the memory channels to the DRAM modules. The integrated chip is on the order of 2 cm by 2 cm.
+More recent processors put the memory controller on the processor chip. The FSB disappears, replaced by on-chip wiring, and requests go straight from the integrated controller through the memory channels to the DRAM modules. The whole chip is about 2 cm by 2 cm, and on-chip wiring is plentiful, so the link between the cores and the controller is short and has high bandwidth. Because the processor now speaks to DRAM directly, the controller can also be made smart, for example by reordering requests as in the access scheduling quiz.
 
 The saving is a latency reduction of roughly 10 to 30% in practice.
 
-The cost is coupling. With the controller on the processor, the processor is tied to whatever DRAM module type that controller speaks. A new memory type would mean redesigning the processor chip. This pushed the industry to standardize the protocols between DRAM and the processor, so a processor with an integrated controller can work with many modules without a full chip redesign. Flexibility was traded for access time, and the trade has generally been considered worth it.
+The cost is coupling. With the controller on the processor, the processor is tied to whatever DRAM module type that controller speaks. A new memory type would mean redesigning the processor chip. This pushed the industry to standardize the protocols between DRAM and the processor, so a processor with an integrated controller can work with many modules without a full chip redesign. For example, moving from 2 gigabyte to 4 gigabyte modules should not require redesigning the processor. Flexibility was traded for access time, and the trade has generally been considered worth it.
 
 Note: one source says integration ends up "reducing the bandwidth". Removing the FSB cuts latency (and if anything raises bandwidth); the other source and the 10 to 30% figure both describe a latency saving, so "bandwidth" there is a slip.
 

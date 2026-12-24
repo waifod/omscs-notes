@@ -63,11 +63,11 @@ A track holds far too many bits to treat as one unit, so it is divided into **se
 
 | Part | Content | Purpose |
 |---|---|---|
-| Preamble | A recognizable bit pattern | Marks the start of the sector |
+| Preamble | A recognizable bit pattern | Marks the start of the sector and tells the head which sector it is |
 | Data | The stored bits | The payload |
 | Checksum / error-correction code | Redundant bits | Detects and corrects read errors |
 
-When the assembly arrives at a cylinder, the heads do not yet know where they are along the track. They watch for a preamble; once they find one, they know their position within the track and can locate the target sector.
+When the assembly arrives at a cylinder, the heads do not yet know where they are along the track. They watch for a preamble; once they find one and see which sector it is, they know their position within the track and can tell whether it is the target sector.
 
 ### Capacity
 
@@ -224,7 +224,7 @@ Capacity, the amount of data one disk holds, has grown exponentially for years, 
 Seek time has sat at about 5 to 10 ms for years, with only slight gains. There are two ways to shorten it:
 
 - Move the head assembly faster. The head must still stop precisely on a closely spaced track, so speed and precision pull against each other, and this is hard.
-- Shrink the platters, so the head travels a shorter radial distance. Diameters went from 5 inches to 3.5 inches to 2.5 inches.
+- Shrink the platters, so the head travels a shorter radial distance. Diameters went from 5 inches to 3.5 inches to 2.5 inches, and smaller since.
 
 Most of the recent improvement came from the second option. Neither option moves fast, so seek time improves slowly.
 
@@ -260,27 +260,26 @@ The lesson's figure (Figure 16-011) shows an optical disk being read by a laser.
 
 ### Why optical disks are portable
 
-A magnetic head sits so close to the platter that dust or a smudge can disturb it, so a hard drive must be a sealed enclosure, installed once and left inside the computer. An optical drive has no head near the surface, and the laser makes no mechanical contact, so dust, smudges and similar surface flaws cause fewer problems. That tolerance lets the disk be removed and carried around, and a standard disk format lets any drive read it. CDs and DVDs are the familiar examples.
+A magnetic head sits so close to the platter that a speck of dust can scratch it, or stick to it, and then the head no longer works, so a hard drive must be a sealed enclosure, installed once and left inside the computer. An optical drive has no head near the surface, and the laser makes no mechanical contact, so dust, smudges and similar surface flaws cause fewer problems. That tolerance lets the disk be removed and carried around, and a standard disk format lets any drive read it. CDs and DVDs are the familiar examples. Optical disks are used mostly to carry data around and to store music and movies.
 
 ### Why optical disks improve slowly
 
-Portability has a cost. A disk written in one drive must be readable in any other drive, so the disk format has to be standardized. That slows improvement in three stages:
+Portability has a cost. A disk written in one drive must be readable in any other drive, so the disk format has to be standardized. That slows improvement in two stages:
 
-1. A better technology must first go through a standards process and be agreed on.
-2. Manufacturers then have to build drives and media for the new standard.
-3. Consumers then have to adopt those products.
+1. A better technology must first go through a standards process, where companies agree that it will be a standard.
+2. Only then does it make it into products.
 
-So even when the underlying optics improve, products lag behind the technology.
+So even when the underlying optics improve, none of that progress shows until a new standard is decided on and products are released.
 
 Hard drives face a much lighter constraint, as the comparison below shows.
 
 | | Magnetic hard drive | Optical disk |
 |---|---|---|
-| What is standardized | Enclosure size and the connectors to the computer | The media itself, so any drive can read any disk |
+| What is standardized | How the enclosure connects to the rest of the computer | The media itself, so any drive can read any disk |
 | Freedom to change | Internals can change with each new technology | The media format cannot change without a new standard |
-| Effect on improvement | Tracks the pace of the technology | Waits for standards, products and adoption |
+| Effect on improvement | Tracks the pace of the technology | Waits for the standards process, then for products |
 
-A hard drive maker can redesign everything inside the box as long as it still fits the bay and plugs into the same connector. An optical disk maker cannot change the disk without everyone else's drives agreeing to it.
+A hard drive maker can redesign everything inside the box as long as it still plugs into the same connector. An optical disk maker cannot change the disk without everyone else's drives agreeing to it.
 
 ## Magnetic tape and the disk vs tape quiz
 
@@ -288,7 +287,7 @@ A hard drive maker can redesign everything inside the box as long as it still fi
 
 The lecture's magnetic tape slide covers four points: tape is for backup, it has large capacity and replaceable media, its access is sequential, and it is dying out. The rest of this section expands those points.
 
-Magnetic tape is backup storage, also called secondary storage. It is not where the system first looks for data; the hard drive fills that role. Tape keeps a copy that you go to when the primary copy is lost or needs restoring.
+Magnetic tape is backup storage, also called secondary storage. It is not where the system first looks for data; the hard drive fills that role. Tape keeps a copy that you go to when the primary copy is lost or needs restoring. It is also where data ends up when it has not been used for a long time and was moved off the disk and stored away.
 
 Tape has two practical strengths:
 
@@ -311,7 +310,7 @@ It makes tape a poor fit for anything that needs random access. Virtual memory i
 Two economic reasons:
 
 1. **Low production volume.** Few people buy tape, so it is made in small numbers and its cost per unit does not fall the way disk cost does. Disks are mass-produced, and mass production keeps pushing their price down.
-2. **Disks are cheaper to use.** Buying more disks, or universal serial bus (USB) hard drives, costs less than investing in new tape machines and the tapes they need. Disk hardware is cheaper to make and to maintain, especially in the consumer market.
+2. **A whole hard drive is now cheaper than tape.** A complete hard drive, with its motor, head assembly and electronics, costs less than some tape plus the machine that reads it. A universal serial bus (USB) drive is just a hard disk with a USB interface, and people use it for backup.
 
 The two reasons feed each other: low demand keeps volume low, and the price gap keeps demand low.
 
@@ -339,34 +338,28 @@ The second row is the one that matters: the same file, read two different ways, 
 
 Magnetic disk performance is held back by mechanics and materials, not by Moore's law (see Trends for magnetic disks). DRAM is built from transistors, so its capacity does track Moore's law, and it is far faster. An obvious question follows: why not use DRAM as storage?
 
-The speed gap is large. A disk access takes about 10 ms. A DRAM access takes well under 1 µs. The lecture puts the latency gap at about 100,000x; taking a typical DRAM access of about 100 ns (an assumption, not from the lecture), the numbers agree:
-
-```
-10 ms / 100 ns = 10 x 10^-3 s / 100 x 10^-9 s = 100,000
-```
-
-so DRAM has about 100,000x lower latency. Cost points the other way: per GB, disk is about 100x cheaper. A factor of 100 in price is enough to keep bulk storage on disk, even with a factor of 100,000 against it in latency.
+The speed gap is large. A disk access takes about 10 ms. A DRAM access takes well under 1 µs. That is a difference of at least three orders of magnitude, so DRAM has at least 1,000 times lower latency (10 ms / 1 µs is already 10,000). Cost points the other way: per GB, disk is about 100x cheaper. A factor of 100 in price is enough to keep bulk storage on disk, even with a factor of at least 1,000 against it in latency.
 
 Note: one source says disks do not follow Moore's law and, in the next sentence, that DRAM capacity grows "at a comparable rate" to disks, which reads as a contradiction. Disk capacity in fact doubles every 1 to 2 years (Trends for magnetic disks), so the capacities do grow at comparable rates; the part of the disk that misses Moore's law is its speed (seek and rotation), not its capacity. Read that way, the two sentences agree.
 
 ### Solid-state disks
 
-A solid-state disk (SSD) is storage made only of solid-state electronic parts, with nothing that spins. It is not a disk at all. The name stuck because "disk" is what people call storage.
+A solid-state disk (SSD) is storage made only of solid-state electronic parts, with nothing that spins. It is not a disk at all. The name stuck because it is intended as a replacement for a disk.
 
 The lecture slide (Figure 16-015) lists two ways to build one, summarized here:
 
 | | DRAM + battery SSD | Flash SSD |
 |---|---|---|
 | Speed | Very fast | Fast, much faster than disk but slower than DRAM |
-| Reliability | High, more so than a hard drive | Not given in the lecture |
-| Cost | Very expensive | Not given in the lecture |
+| Reliability | High, more so than a hard drive | More resistant to impact than disk: no moving parts (see the hybrid section) |
+| Cost | Very expensive | Higher per GB than disk (see the hybrid section) |
 | Capacity | Not given in the lecture | Smaller than disk: GB vs terabytes (TB) |
 | Power | Must stay powered | Low; no moving parts, long idle periods |
 | Archiving | Poor (data lost when the battery runs out) | Not rated; keeps data with no power |
 
-**DRAM plus battery.** The SSD holds data in DRAM, adds a controller that keeps refreshing the DRAM, and adds a battery so the contents survive when the computer is off. It is fast and reliable and costs a great deal. It is a poor archive: once the battery runs down, the data is gone. A magnetic disk, by contrast, keeps its data more or less indefinitely as long as the hardware does not wear out.
+**DRAM plus battery.** The SSD holds data in DRAM, adds a controller that keeps refreshing the DRAM, and adds a battery so the contents survive when the computer is off. It is fast and reliable and costs a great deal. It is a poor archive: once the battery runs down, the data is gone. A magnetic disk, by contrast, keeps its data for a very long time as long as the hardware does not wear out.
 
-**Flash.** Flash memory is made with transistor technology similar to that of DRAM and processors, so it also improves with Moore's law. It uses little power because nothing spins, and it is fast: much faster than disk, slower than DRAM. Its capacity is smaller, in GB where disks reach TB. Its main advantage over the DRAM-plus-battery design is that it keeps data without any power, which is what storage is supposed to do.
+**Flash.** Flash memory is made with transistor technology similar to that of DRAM and processors, so it also improves with Moore's law. It uses little power because nothing spins, and it is fast: much faster than disk, slower than DRAM. Its capacity is smaller, in GB where disks reach TB. Its main advantage over the DRAM-plus-battery design is that it keeps data without any power, which is what storage is supposed to do. Data left in flash for several years will probably still be readable; the battery of a DRAM SSD will almost certainly be dead after a couple of years.
 
 Flash wins on speed and power, disk wins on capacity and cost per GB. The next topic combines the two.
 
@@ -382,7 +375,7 @@ A popular design pairs a magnetic disk with flash memory. The lecture slide show
 | Capacity | Large, terabytes in a small package | Smaller, gigabytes |
 | Power | High: the platters spin constantly, even when no data is being accessed | Low: no moving parts |
 | Speed | Slow, limited by mechanical movement | Fast |
-| Shock | Sensitive to impacts while spinning; a drop can damage it | More resistant to impacts: no moving parts |
+| Shock | Sensitive to impacts while spinning: a fall can make the heads scratch the surface, permanently damaging tracks and possibly the head | More resistant to impacts: no moving parts |
 
 The idea is to use flash as a cache for the disk:
 
@@ -430,7 +423,7 @@ Disk with 4 GB flash. The working set (2 GB game, 10 MB of game data written, 1 
 - Rounds 2 to 4 hit in the flash: 3 x 3.01 = 9.03 s.
 - Total: 40 + 3.01 + 9.03 = 52.04 s.
 
-The hybrid is about 4.3 times slower than flash alone (52.04 / 12.04) but about 3 times faster than disk alone (160 / 52.04). Its cost stays close to that of the plain disk, because 4 GB of flash is cheap. Most of its time goes to the one cold round from disk; after that it behaves like a flash drive.
+The hybrid is about 4.3 times slower than flash alone (52.04 / 12.04) but about 3 times faster than disk alone (160 / 52.04). Pure flash is the fastest, but holding all the data in flash means buying a lot of it, which probably costs thousands of dollars. The hybrid gets most of the speed at close to the price of a disk. Its cost stays close to that of the plain disk, because 4 GB of flash is cheap. Most of its time goes to the one cold round from disk; after that it behaves like a flash drive.
 
 Note: the source gives the flash write as 10 MB / 1 GB/s = 0.1 s and writes the sums as 2 + 0.1 + 1. The correct value is 0.01 s. Its totals of 12.04 s and 52.04 s and its copy cost of 3.01 s only work with 0.01 s; with 0.1 s they would be 12.4 s, 52.4 s and 3.1 s.
 
@@ -442,7 +435,7 @@ The earlier topics covered what storage devices are. This one covers how they, a
 
 ### Standardized I/O buses
 
-I/O devices plug into the system through a standardized I/O bus. The standard is what lets a hard drive from one vendor work in a computer built by another. That interoperability has the same cost as the optical disk format: the bus improves only when a new version of the standard is agreed and adopted. The underlying technology may get better smoothly, but the bus that exposes it gets better in steps, and the steps lag the technology.
+I/O devices plug into the system through a standardized I/O bus. The standard lets a hard drive from one vendor work in a computer built by another, lets you replace a drive with one from a different vendor, and lets you move an existing drive to a new computer and read its data without copying it. That interoperability has the same cost as the optical disk format: the bus improves only when a new version of the standard is agreed and adopted. The underlying technology may get better smoothly, but the bus that exposes it gets better in steps, and the steps lag the technology.
 
 ### The hierarchy
 

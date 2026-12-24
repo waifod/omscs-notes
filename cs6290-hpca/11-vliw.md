@@ -43,7 +43,7 @@ Moving left to right across the table, the designs trade hardware effort for com
 
 The lecture quiz slide poses one question: how large does a program get when it moves from a conventional superscalar to a VLIW machine?
 
-**Quiz:** An OoO superscalar processor uses 32-bit instructions and runs a program of 4000 bytes. A VLIW processor uses 128-bit instructions, each holding 4 operations, where one operation does the work of one superscalar instruction. How large is the same program on the VLIW processor?
+**Quiz:** A superscalar processor uses 32-bit instructions and runs a program of 4000 bytes. A VLIW processor uses 128-bit instructions, each holding 4 operations, where one operation does the work of one superscalar instruction. How large is the same program on the VLIW processor?
 
 **Answer:** Between 4000 and 16000 bytes, that is, 1x to 4x the superscalar size. The work step by step:
 
@@ -81,9 +81,9 @@ The lecture slide lists VLIW's strengths and weaknesses in two columns. Both fol
 
 ### The bad
 
-**Latencies are not uniform.** To build a schedule, the compiler must assume a latency for each operation. A load is typically scheduled as if it hits in the cache. When it misses, the real latency is far longer than planned and the schedule no longer matches reality. The compiler also cannot know how latencies, such as cache miss times, will differ across the hardware the code eventually runs on. An OoO core adapts to these surprises at run time; a VLIW core is stuck with what the compiler assumed.
+**Latencies are not uniform.** To build a schedule, the compiler must assume a latency for each operation. A load is typically scheduled as if it hits in the cache. When it misses, the real latency is far longer than planned and the schedule no longer matches reality. An OoO core adapts to these surprises at run time; a VLIW core is stuck with what the compiler assumed.
 
-**Irregular applications.** Code that makes many decisions is hard for a compiler to analyze and schedule: decision-heavy programs such as artificial intelligence (AI) and machine-learning workloads, and pointer-intensive code and data structures. A lot of real software falls in this category.
+**Irregular applications.** Code that makes many decisions is hard for a compiler to analyze and schedule: decision-heavy programs such as artificial intelligence (AI) applications, and programs that work on pointers or pointer-intensive data structures. A lot of real software falls in this category.
 
 **Code bloat.** When operations depend on each other, the compiler cannot place them in the same VLIW instruction. It puts them in separate instructions and fills the unused slots with NOPs. Programs full of dependencies can therefore become much larger than the equivalent code for an OoO processor; the program-size quiz in this lesson puts the worst case at four times larger for four-operation instructions. Instruction compaction with stop bits, covered in the section "VLIW instruction features and compaction", exists to claw some of this back.
 
@@ -152,14 +152,14 @@ That is 8 slots holding 3 useful operations and 5 NOPs.
 With compaction, the operations are packed in order and a stop bit is placed after each group of independent operations:
 
 ```
-OP1 [stop] OP2 OP3 [stop] NOP
+OP1 [stop] OP2 OP3 [stop] (next operation)
 ```
 
 The hardware reads operations up to a stop bit and issues them together, then starts the next group. OP1 still issues alone, and OP2 and OP3 still issue together one group later, so the schedule is unchanged. The encoding is what shrinks: step by step,
 
 1. Useful operations: OP1, OP2, OP3, which is 3 slots.
-2. The figure keeps one trailing NOP, which fills out the 4-slot word, giving 3 + 1 = 4 slots.
-3. Before: 8 slots with 5 NOPs. After: 4 operation slots with 1 NOP, plus the stop bits. Ignoring the few bits the stop markers cost, the code is about half the size; the point is that NOPs, and so code bloat, go down.
+2. The one remaining slot in the 4-slot word can hold the first operation of the next group, so no NOP is needed there.
+3. Before: 8 slots with 5 NOPs. After: 3 operations in 3 slots plus stop bits, with the fourth slot free for later work. Ignoring the few bits the stop markers cost, the same schedule takes about half the space; the point is that NOPs, and so code bloat, go down.
 
 This is how VLIW ISAs reduce the code bloat discussed under "The bad" in the section "VLIW: the good and the bad"; the program-size quiz's 4x worst case assumes no such compaction.
 
@@ -175,7 +175,7 @@ The lecture names two real-world uses of VLIW processors, Itanium and DSPs, and 
 
 ### Itanium
 
-Intel's Itanium line is probably the best-known example of how not to build a VLIW machine. Its ISA piled on features meant to let the compiler schedule instructions well. The VLIW premise should have made the hardware simple: the processor no longer had to check for dependencies between instructions. In practice, the extra features needed to make the compiler's job work produced some of the most complicated hardware Intel had built up to that point. It saved on one kind of hardware and spent the savings, with interest, on another.
+Intel's Itanium line is probably the best-known example of how not to build a VLIW machine. Its ISA piled on features meant to let the compiler schedule instructions well. The VLIW premise should have made the hardware simple: the processor no longer had to check for dependencies between instructions. In practice, the extra features needed to make the compiler's job work produced hardware that is probably the most complicated Intel has ever built. It saved on one kind of hardware and spent the savings, with interest, on another.
 
 None of that changed the underlying limit. Itanium was still a VLIW processor, so it still depended on the compiler, and it still did poorly on irregular code: branch-heavy, decision-making, pointer-chasing programs that a compiler struggles to analyze and schedule well.
 
@@ -207,7 +207,7 @@ The lecture closes the VLIW discussion with a quiz that asks which kind of progr
 | Rank | Application | Why |
 |---|---|---|
 | 1 | Add many numbers together | A small loop with a fixed, predictable pattern and well-controlled dependencies, all known at compile time. The only chain is the running sum, so the compiler can unroll the loop, split the sum into several partial sums, and fill most operation slots. |
-| 2 | Count the elements of a linked list | The loop itself is simple, but each step is a load through a pointer. Whether that load hits or misses in the cache is unknown at compile time, so the compiler schedules for an assumed latency, and each miss stalls the machine for longer than that schedule planned. Apart from the loads the code is regular. |
-| 3 | Determine the best path in a maze | The work is mostly decisions. To schedule across them the compiler has to if-convert the branches, turning them into predicated operations (see the ISA features table). Many of those operations end up predicated out, so many slots in each VLIW instruction do no useful work. |
+| 2 | Determine the best path in a maze | The work is mostly decisions. To schedule across them the compiler has to if-convert the branches, turning them into predicated operations (see the ISA features table). Many of those operations end up predicated out, so many slots in each VLIW instruction do no useful work. The compiler can still produce a schedule, but it is inefficient, so this ranks above the linked list, where cache misses break the schedule itself. |
+| 3 | Count the elements of a linked list | Nearly every step is a load through a pointer. Some loads hit and some miss, and the compiler cannot tell which. Its schedule assumes one latency, so cache misses greatly disturb it. This is the worst fit because the problem is run-time timing the compiler cannot see, not just wasted slots. |
 
-The ranking follows from the earlier list of VLIW strengths and weaknesses. VLIW does well on code the compiler can analyze and reorder ahead of time: loops, array traversal, regular arithmetic. It does worse when latencies vary at run time, as with cache misses on the linked list, and worst when the program is decision-heavy, as with the maze search. The linked list lands in the middle because its problem is timing, not control flow: the operations are known, only their latency is not.
+The ranking follows from the earlier list of VLIW strengths and weaknesses. VLIW does best on code the compiler can analyze and reorder ahead of time: loops, array traversal, regular arithmetic. Decision-heavy code, such as the maze search, loses efficiency because predicated-out operations waste slots. Pointer-chasing code, such as the linked list, does worst because cache hits and misses cannot be known at compile time.

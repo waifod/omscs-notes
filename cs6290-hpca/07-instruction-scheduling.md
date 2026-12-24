@@ -88,6 +88,8 @@ The last figure labels the parts of the datapath with the names used for the res
 | Dispatch | An instruction whose operands are ready moves from its RS to an execution unit |
 | Write result (broadcast) | The finished result goes on the CDB to REGS and to the waiting RSes |
 
+An instruction is considered complete when it writes its result.
+
 Issue relies on a table that maps each register to the RS that will produce it. The sources call it the register allocation table (RAT); one also gives the more common name, register alias table. Both refer to the same structure. Its use in issue is the subject of the next section.
 
 ## Issue
@@ -173,13 +175,13 @@ The ideal choice is the instruction whose completion lets future instructions st
 |---|---|---|---|
 | oldest first | pick the entry that has sat in the RS longest | easy | medium: between random and most dependencies first; the practical default |
 | most dependencies first | pick the entry with the most dependent instructions waiting on it | hard: must search all RSes to count dependents, which costs power | best in principle |
-| random | pick any ready entry | easy | usually the weakest; every entry still dispatches eventually |
+| random | pick any ready entry, for example the lowest-numbered RS | easy | the weakest; every entry still dispatches eventually |
 
 All three are correct. The RAT and the tags already guarantee that each instruction gets the right operand values whatever order the ready ones go in. The choice affects only speed.
 
 Oldest first is the common choice and a reasonable compromise. The oldest instruction is a likely candidate for what others are blocked on. If it keeps losing to younger instructions, the pool of ready work shrinks as more and more instructions end up waiting on it. Oldest first trades some of the unblocking benefit of most-dependencies-first for not having to search, and it is fair: no instruction is starved.
 
-Note: one source calls random "worst performance" and another says random is "not a bad option" but "performance could be degraded". The second is the accurate wording. Random has no systematic advantage and so tends to do worse than oldest first, but on a given cycle it can happen to make the best pick; "worst" is a typical ranking, not a guarantee. Sources also differ on oldest first: one rates it "medium performance", another calls it "the most fair option and most balanced for performance". Both describe the same middle position: better than random, short of most dependencies first, and fair because the longest-waiting entry goes first.
+By performance, most dependencies first is best, random is worst, and oldest first is the compromise: it is cheap to build and fair, because the longest-waiting entry goes first. All three are correct; only performance differs.
 
 ### Dispatch quiz
 
@@ -445,9 +447,10 @@ The timing table records, for each instruction, the cycle of issue, of execute (
 
 Rules this example uses:
 
-- The load unit is not pipelined. LD2 cannot start while LD1 is executing; a pipelined unit would allow it.
+- The load unit is not pipelined; the add unit is. LD2 cannot start while LD1 is executing; a pipelined unit would allow it. The example never has two multiplies or divides executing at once, so whether the multiply unit is pipelined does not matter.
 - An instruction dispatched in cycle d on a unit of latency L broadcasts in cycle d + L (cycles are written C1, C2, ...). I1 dispatches in C2 and writes in C4; the window is written "C2 to C4", counting the write cycle. The unit takes its next dispatch in the cycle of that broadcast.
 - An RS that captures an operand from a broadcast cannot dispatch in that same cycle.
+- To apply these rules by hand, work each cycle in this order: dispatch first (using only the state at the start of the cycle), then issue, then broadcast. That way an instruction that issues or captures an operand this cycle is never considered for dispatch this cycle.
 - A freed RS is shown as a blank row; hardware marks it with one valid bit (see the hardware caveats in the Write result section).
 
 The source fills the busy column with the current cycle number (C1, C2, ...) and rewrites it every cycle instead of writing yes or no. Read any cycle number there as "busy".
@@ -462,6 +465,8 @@ The source fills the busy column with the current cycle number (C1, C2, ...) and
 | C4 | I4 to AD1: Qj = LD2, Qk = LD1; RAT F8 = AD1 | I2 (LD2), executes C4 to C6 | I1 broadcasts 7.1 |
 | C5 | I5 to ML2: Qj = ML1, Vk = 7.1 (F6 from REGS); RAT F10 = ML2 | none: LD2 still executing | none |
 | C6 | I6 to AD2: Qj = AD1, Qk = LD2; RAT F6 = AD2 | none | I2 broadcasts -2.5 |
+
+A load's address is computed by the address unit at issue, outside the ALUs, and stored in the load RS entry. A load has no pending register operand, so nothing waits on a broadcast. What delays it is the issue-plus-dispatch rule, a busy load unit, and an earlier store still pending (the in-order rule from the previous section).
 
 The loaded values, 7.1 and -2.5, are the memory contents at addresses 134 and 245; the problem states them only as they appear on the bus.
 
@@ -619,14 +624,14 @@ The RS is freed when its instruction writes its result, not when it dispatches. 
 
 ```
 I1: LD  F6, 0(R2)
-I2: MUL F2, F0, R1
+I2: MUL F2, F0, F1
 I3: ADD F6, F2, F6
 I4: ADD F6, F2, F6
 I5: ADD F1, F1, F1
 I6: ADD F1, F3, F4
 ```
 
-I2 uses the integer register R1 as a source of a floating-point multiply. That is odd but irrelevant to the timing; it is copied as given.
+Note: one source writes the second operand of I2 as R1. It is F1: the lecture reads I2's operands as F0 and F1, and every other register in the program is floating-point. The timing is the same either way.
 
 ### Part 1: I1 to I4
 
@@ -637,7 +642,7 @@ I2 uses the integer register R1 as a source of a floating-point multiply. That i
 | Instruction | Issue | Execute | Write result |
 |---|---|---|---|
 | I1 LD F6, 0(R2) | C1 | C2 | C3 |
-| I2 MUL F2, F0, R1 | C2 | C3 | C8 |
+| I2 MUL F2, F0, F1 | C2 | C3 | C8 |
 | I3 ADD F6, F2, F6 | C3 | C9 | C10 |
 | I4 ADD F6, F2, F6 | C4 | C11 | C12 |
 

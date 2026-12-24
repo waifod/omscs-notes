@@ -6,7 +6,7 @@ These CS 6290 notes are our own writing, merged from these public notes:
 - [awpala/my-omscs-notes](https://github.com/awpala/my-omscs-notes) (`cs-6290/`), CC BY-NC-SA 4.0.
 - [one2blame/cs6290](https://github.com/one2blame/cs6290) (`src/`, lessons 1 to 14).
 
-The lectures are by Prof. Milos Prvulovic. No course project code or solutions were used.
+The lectures are by Prof. Milos Prvulovic. The notes were checked against the lecture videos' English subtitles (Udacity, "High Performance Computer Architecture" Parts 1 to 6 on YouTube), and gaps and errors were fixed from them. The subtitles themselves are not included. No course project code or solutions were used.
 
 ## MIT notice for material drawn from drharris/cs6290-notes
 

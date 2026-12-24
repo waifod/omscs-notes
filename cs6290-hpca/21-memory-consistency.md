@@ -171,7 +171,7 @@ while (!flag);
 print(data);
 ```
 
-the read of `data` cannot start until the loads in the `while` loop have completed and the loop has actually exited. The earlier problem was that branch prediction could guess the loop exit and let the load of `data` run early, reading a stale value before the flag was set. Under the simple implementation that early load cannot issue, so the stale read cannot happen.
+the read of `data` cannot start until the loads in the `while` loop have completed and the loop has actually exited. The earlier problem was that branch prediction could guess the loop exit and let the load of `data` run early, reading a stale value before the flag was set. Under the simple implementation that early load cannot issue, so the stale read cannot happen. The core may still predict the loop exit. What it may not do is perform the load of `data` until the load of `flag` has completed. If `flag` returns 1, the prediction was right and `data` is read after the writes. If `flag` returns 0, the misprediction is repaired and the core goes back to waiting.
 
 This implementation is correct. It is also slow.
 
@@ -212,7 +212,7 @@ Executing `LW B` early is therefore not a violation by itself. It becomes one on
 
 ### Detecting the problem
 
-Once a load executes ahead of program order, the core starts watching the coherence traffic from other cores. An invalidation or update for the address of the early load (B here) means the value it returned may be stale. The core keeps watching until the load is back in order, which in practice means until it commits at the head of the ROB.
+Once a load executes ahead of program order, the core starts watching the coherence traffic from other cores. An invalidation or update for the address of the early load (B here) means the value it returned may be stale. The core keeps watching until the load becomes in order, that is, until the accesses before it in program order have completed. Until then it has not committed, so it can still be replayed.
 
 The detection is conservative. A store to B in that window does not always produce an outcome that no SC interleaving could explain, but the core treats it as a possible violation and does not try to prove otherwise.
 
@@ -252,7 +252,7 @@ The addresses must differ. Accesses to the same address stay in order anyway, th
 
 ### Read-to-read is the usual one to drop
 
-Ordering 4, `RD A` → `RD B`, is the one relaxed models drop most often. It fits the out-of-order core well: loads are where the core wants freedom, because a load that misses in the cache stalls everything that depends on it, and letting a later load to B go ahead of a stalled load to A is what gives memory-level parallelism. Under SC that freedom costs detection hardware. Under a model that relaxes ordering 4, the hardware needs no detection or replay for it.
+Ordering 4, `RD A` → `RD B`, is the one relaxed models drop most often. It fits the out-of-order core well: loads are where the core wants freedom, because a load that misses in the cache stalls everything that depends on it, and letting a later load to B go ahead of a stalled load to A is what gives memory-level parallelism. Under SC that freedom costs detection hardware. Under a model that relaxes ordering 4, the hardware needs no detection or replay for it. A model that relaxes only read-to-read keeps the other three orderings and counts as the less relaxed kind; allowing the other types to reorder as well makes a model more relaxed.
 
 The price lands on software. The flag-and-data pattern from earlier in the lesson, `while (!flag); use(data);`, relies on ordering 4: the read of `flag` must appear to happen before the read of `data`. On a machine that relaxes read-to-read ordering, the read of `data` can run first and return a stale value, and the program is wrong even though each core and the coherence protocol behave as specified. A relaxed model therefore needs some way for the programmer to put ordering back where it matters, which is the subject of the next topic.
 
@@ -310,7 +310,7 @@ Wait:
 
 Between which instructions is `MSYNC` needed?
 
-**Answer:** Between I4 and I5, and between I7 and I8.
+**Answer:** Between I4 and I5, and between I7 and I8. No other position needs a fence: not before the first `LL`, not between the lock accesses, and not after the final store.
 
 The reasoning starts with what the processor will not reorder. It reorders only accesses to different addresses; as in the four orderings, same-address accesses stay in program order. That settles two groups at once:
 
@@ -405,7 +405,7 @@ The lecture's overview figure splits the models into two groups: SC and the rela
 
 Sequential consistency is the strictest model. As the sequential consistency topic covered, it guarantees the behavior the programmer expects, and usually pays for that in performance.
 
-The relaxed family is a set of models that each allow one or more of the four ordering rules to be broken. Two of them get a definition in the lesson:
+The relaxed family is a set of models that each allow one or more of the four ordering rules to be broken. The lecture only names these models; the two definitions below are the standard ones, added for context:
 
 - **Weak consistency** separates synchronization accesses from all other accesses. Synchronization accesses are kept in order, and normal accesses may be reordered freely among themselves but not across a synchronization access.
 - **Release consistency** goes one step further and separates synchronization into an acquire (taking a lock) and a release (giving it up). Normal accesses may not move out of a critical section: nothing after an acquire may run before it, and nothing before a release may run after it. Between those boundaries they may be reordered freely.
@@ -414,7 +414,7 @@ The difference is in what the hardware has to protect. Weak consistency treats e
 
 ### What all relaxed models share
 
-The relaxed models differ in which reorderings they permit, arbitrary or limited to particular pairs of operations. They agree on one thing: each provides synchronization operations, and a program that uses them runs in the order it intends, whatever the hardware does with the accesses in between. Relaxation is a deal with the programmer. The hardware gets freedom; the programmer gets a tool to take that freedom away where it matters.
+The relaxed models differ in which reorderings they permit, arbitrary or limited to particular pairs of operations. They agree on one thing: each provides synchronization operations, and a program that uses them runs in the order it intends, whatever the hardware does with the accesses in between. The mechanism differs by model. Some use a fence instruction such as `MSYNC`, some use more refined synchronization operations (for example separate acquire and release operations), and some rely on library functions that insert the needed ordering. Relaxation is a deal with the programmer. The hardware gets freedom; the programmer gets a tool to take that freedom away where it matters.
 
 ### Lesson summary
 

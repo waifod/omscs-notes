@@ -206,7 +206,7 @@ Note: one source describes the processor as aiming for "CPI > 1". A machine that
 ### Setup
 
 - Classic five-stage pipeline: fetch (F), decode (D), execute (E), memory (M), write-back (WB).
-- Forwarding is available: once a result is produced at the end of E, a dependent instruction can use it in its own E in the next cycle, before the value reaches the register file.
+- Forwarding is available: once a result is produced, a dependent instruction can use it in its own E in the next cycle, before the value reaches the register file. An arithmetic result is produced at the end of E; a load result is produced at the end of M, so a dependent instruction waits one cycle longer. The quiz has no loads.
 - Each stage handles up to 10 instructions per cycle, so without dependencies all six instructions move through the pipeline together.
 - Cycles are numbered from C0, the cycle in which the first instruction is fetched. An instruction with no stalls therefore does F in C0, D in C1, E in C2, M in C3 and WB in C4. In general WB = E + 2.
 
@@ -611,6 +611,7 @@ Step by step:
 2. I2 reads R1, which I1 writes, so it runs in cycle 2. I2 also writes R1 after I1 does, a WAW (output) dependency, but that is false and does not count.
 3. I3 reads R1 from I2, so it runs in cycle 3. That is when the branch actually executes.
 4. IN reads R7 and R8, which nothing before it writes. Because the branch was predicted taken when it was fetched, IN is known to be on the correct path and runs in cycle 1. IN writes R5, which I3 reads; that is a WAR dependency, also false, so it does not delay IN.
+5. The branch behaves like an instruction that produces no result. It still has to execute, but no later instruction waits for it. Instructions that depend on `IN` can also run before the branch executes.
 
 The branch resolves in cycle 3, but the code at `Label` started two cycles earlier with no penalty. With perfect prediction, control dependencies add no delay, so they can be left out of ILP calculations along with structural ones. Real processors get neither assumption for free, which is why their IPC is at most the ILP and usually lower, the subject of the next topic.
 
@@ -638,7 +639,7 @@ The processor is 2-issue (it can start two instructions per cycle), out-of-order
 
 **ILP.** The only true dependency is I1 to I2 through R1. The WAR dependency on R5 (I2 reads it, I4 writes it) and the WAW dependency on R4 (I2 and I5) are name dependencies, which renaming removes. I1, I3, I4 and I5 all run in cycle 1, I2 in cycle 2. ILP = 5 / 2 = 2.5. This is the two-cycle schedule from `Why forwarding cannot help in the same cycle`, where the same result appeared as CPI = 2 / 5.
 
-**IPC with two ADD/SUB/XOR units.** Ignoring the issue width for a moment, I1, I3 and I4 (on the MUL unit) could run in cycle 1 and I2 and I5 in cycle 2, for 5 / 2 = 2.5, the same as the ILP. That is what the lecture schedule shows. A 2-issue machine cannot start three instructions in cycle 1, though, so five instructions need at least three cycles: for example I1 and I3 in cycle 1, I2 and I4 in cycle 2, I5 in cycle 3. IPC = 5 / 3, about 1.67.
+**IPC with two ADD/SUB/XOR units.** Lecture answer: IPC = 5 / 2 = 2.5, equal to the ILP. The lecture schedules I1 and I3 on the two ADD/SUB/XOR units and I4 on the MUL unit in cycle 1, then I2 and I5 in cycle 2. Cycle 1 therefore holds three instructions, so the lecture does not apply the 2-issue limit. If the 2-issue limit is enforced, five instructions need at least three cycles, for example I1 and I3 in cycle 1, I2 and I4 in cycle 2, I5 in cycle 3, and IPC = 5 / 3, about 1.67.
 
 **IPC with one ADD/SUB/XOR unit.** Now every ADD, SUB and XOR is serialized on the single unit, and only I4 can share a cycle with one of them:
 
@@ -696,22 +697,22 @@ The lecture's summary slide crosses issue width with execution order. Its conten
 
 | Processor | Issue width | What mostly limits IPC |
 |---|---|---|
-| Narrow-issue, in-order | 1 to 2 instructions per cycle | The narrow issue width |
-| Wide-issue, in-order | 4 or more instructions per cycle | In-order execution |
-| Wide-issue, out-of-order | More than about 4 instructions per cycle | Best case; no single limit dominates. IPC gets closest to ILP if the processor meets the three requirements below, and what remains are the true data dependencies, finite resources and imperfect branch prediction |
+| Narrow-issue, in-order | 1 to 3 instructions per cycle | The narrow issue width |
+| Wide-issue, in-order | about 4 or more instructions per cycle | In-order execution |
+| Wide-issue, out-of-order | about 4 or more instructions per cycle | Best case; no single limit dominates. IPC gets closest to ILP if the processor meets the three requirements below, and what remains are the true data dependencies, finite resources and imperfect branch prediction |
 
 The reasoning behind the first two rows:
 
-- A narrow-issue in-order processor can start only one or two instructions per cycle. When a program has more independent instructions ready than the processor can start, the width is the ceiling. Being in-order costs comparatively little, because the processor could use only a small part of any extra parallelism that out-of-order execution would expose.
+- A narrow-issue in-order processor can start only one, two or maybe three instructions per cycle. When a program has more independent instructions ready than the processor can start, the width is the ceiling. Being in-order costs comparatively little, because the processor could use only a small part of any extra parallelism that out-of-order execution would expose.
 - A wide-issue in-order processor has slots to spare. What wastes them is the in-order rule: when the next instruction in program order waits on a dependency, everything behind it waits too, even independent instructions. The width is no longer the problem; the ordering is.
 
-Note: one source puts narrow issue at "1-3 or so" instructions per cycle, while another source says 1 to 2. The second source puts wide issue at 4 or more per cycle, and the first source's wide-issue out-of-order requirement uses more than about 4, so 1 to 2 for narrow issue is the consistent reading; the first source's upper value of 3 falls in the gap between the two categories.
+The lecture says narrow issue means "one, two, maybe three" instructions per cycle and wide issue means 4 "maybe or more". The boundary is approximate, and the 3-issue in-order quiz shows a case where in-order execution, not the width, is the limit.
 
 ### What a wide-issue out-of-order processor needs
 
 For IPC to approach ILP, a wide-issue out-of-order processor must do three things:
 
-1. Fetch, decode and execute many more than one instruction per cycle, in practice more than about 4. This is the wide-issue part.
+1. Fetch, decode and execute many more than one instruction per cycle, in practice about 4 or more, not just 2. This is the wide-issue part.
 2. Eliminate false dependencies, that is WAR and WAW name dependencies. Register renaming does this.
 3. Execute instructions out of program order, so an instruction stalled on a true dependency does not block independent instructions behind it. This is the out-of-order part.
 
