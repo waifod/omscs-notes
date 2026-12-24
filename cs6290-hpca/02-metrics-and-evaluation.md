@@ -11,7 +11,7 @@ Before trying to build better computers, you have to say what "better" means and
 - **Latency**: the time from the start of one task to its completion.
 - **Throughput**: the number of tasks completed per unit time, for example operations per second.
 
-You might expect each to be the inverse of the other. In general it is not:
+You might expect each to be the inverse of the other. For example, a task with a latency of 0.5 s suggests 1 / 0.5 = 2 tasks per second. In general this does not hold:
 
 ```
 throughput != 1 / latency
@@ -21,24 +21,17 @@ The usual reason is pipelining. Work on several tasks overlaps, so tasks finish 
 
 ### Worked example: the assembly line
 
-The line has four stages in sequence:
+The line starts with a bare chassis, then installs the engine, then the wheels, then the doors and hood, and so on. A car takes about 20 steps, each taking the same time, and the latency from bare chassis to finished car is 4 hours. If throughput were 1/latency, the line would make 1/4 = 0.25 cars per hour.
 
-1. Start with a bare chassis.
-2. Install the engine.
-3. Add the wheels.
-4. Install the frame (doors, hood and so on).
-
-Take one hour per stage. A single car spends 4 hours on the line, so latency is 4 hours. If throughput were 1/latency, the line would make 1/4 = 0.25 cars per hour.
-
-It does better, because once the line is full all four stages work at the same time. Each hour, every car moves one stage forward, and the car in stage 4 leaves finished. From then on, one car comes off the line every hour:
+It does better, because once the line is full every step works on a different car at the same time. Each step time, every car moves one step forward, and the car in the last step leaves finished. From then on, one car comes off the line every step time:
 
 | Quantity | Value |
 |---|---|
-| Latency | 4 stages x 1 h = 4 h |
+| Latency | 4 h |
 | Throughput if it were 1/latency | 1 / 4 h = 0.25 cars/h |
-| Throughput of the full pipeline | 1 car per stage time = 1 car/h |
+| Throughput of the full pipeline | 20 steps, so one car leaves every 4 h / 20 = 12 min = 5 cars/h |
 
-Note: one source gives 5 cars/hour, "assuming the four operations comprise 20 sub-steps". That figure does not follow from four one-hour stages, which give 1 car/hour. One reading that makes it work: the line is split into 20 equal stages of 4 h / 20 = 12 minutes each, so one car leaves every 0.2 hours, or 5 per hour. Latency stays 4 hours either way. Throughput rises with the number of overlapping stages, which is the point of the example.
+Latency stays 4 hours. Throughput rises with the number of overlapping steps, which is why throughput is not 1/latency. Four one-hour steps would give only 1 car/h; the 20 steps are what make it 5 cars/h.
 
 ### Quiz
 
@@ -131,7 +124,7 @@ The standard way around this is to use a benchmark workload instead.
 
 A benchmark is a set of programs plus their input data that the interested parties have agreed to use for performance measurement. The agreement usually comes from a consortium of companies that sets industry standards, from groups of users who care about a particular kind of performance, or from both. The agreement is the point: a number is only comparable across machines if everyone ran the same code on the same data.
 
-A single program rarely covers enough ground, so measurements normally use a benchmark suite: several programs, each with its own input data, where each program stands in for one class of application. A suite might hold a compiler, a compression tool and a physics simulation (the SPEC suite from the Standard Performance Evaluation Corporation, covered in the next topic, holds all three), so that a machine cannot look good by being fast at one kind of work only.
+A single program rarely covers enough ground, so measurements normally use a benchmark suite: several programs, each with its own input data, where each program stands in for one class of application. A suite might hold a compiler, a compression tool and a physics simulation (the SPEC suite from the Standard Performance Evaluation Corporation, covered in the next topic, holds all three), so that a machine cannot look good by being fast at one kind of work only. A suite holds one or two compression programs, not ten, because those are taken to represent the behavior of the other compression programs.
 
 | term | what it contains | what it represents |
 |---|---|---|
@@ -149,20 +142,22 @@ A benchmark can sit anywhere between "run the real program" and "run nothing at 
 
 | Type | What runs | Strength | Weakness | Typical use |
 |---|---|---|---|---|
-| Real applications | The whole application | Most representative of actual use | Hardest to set up, sometimes impractically so | Measuring actual use, once the full system can run it |
+| Real applications | The whole application | Most representative of actual use | Hardest to set up, sometimes impractically so | Comparing finished machines, for example when selling one to a customer |
 | Application kernels | Only the most time-consuming part of an application, usually a loop, isolated from the rest | Exercises the code that dominates run time | Can still be hard to run on a resource-limited system or early in development | Testing once a prototype machine exists |
 | Synthetic benchmarks | Small purpose-written programs that behave like kernels | Much simpler to compile than a kernel | Not real application code, so poor for reporting performance to a general audience | Design studies: choosing among candidate designs, including early prototypes |
 | Peak performance | No code at all | Needs no code to obtain | Describes ideal conditions, not typical behavior | Marketing |
 
 **Real applications.** These are the most representative workload, and also the most painful one. A new machine under test may not yet have an operating system (OS), the full hardware, or graphics processing units (GPUs), so getting a full application running on it can be impossible.
 
-**Application kernels.** The approach is to find the part of the application where most of the time goes, cut it out, and test only that. It keeps the code that matters for performance and drops the rest. It still needs enough of the system to compile and run that code, so it suits the stage when a prototype machine is available.
+**Application kernels.** The approach is to find the part of the application where most of the time goes, cut it out, and test only that. It keeps the code that matters for performance and drops the rest. It still needs enough of the system to compile and run that code, so it suits the stage when a prototype machine is available. Early in prototyping, a machine may not even have a compiler, which is the case where a kernel is still too hard and a synthetic benchmark is used.
 
 **Synthetic benchmarks.** A synthetic benchmark is an abstraction of a kernel: a simpler program written to imitate the kernel's behavior. Because it is easy to compile, it runs on early prototypes, which makes it useful for comparing design options. It is not real code, so a number from it says little to someone buying a computer.
 
 **Peak performance.** This is the theoretical maximum rate of instructions per second (IPS) a machine could reach under ideal conditions. Nothing is executed to obtain it. It is good for the box the machine ships in and tells an engineer little about how the machine will actually perform.
 
-Note: one source defines peak performance as "maximum cycles per second." That is the clock rate, a different quantity; the other two sources say maximum instructions per second, which is the usual meaning and the one used here.
+The order of use is synthetic benchmarks to choose among designs, kernels to test a built prototype, and real applications to compare finished machines.
+
+Note: one written source defines peak performance as "maximum cycles per second." That is the clock rate, a different quantity. The lecture defines it as the instructions per second a machine should be able to execute in theory, which is the meaning used here.
 
 **Quiz:** Which of these uses code from real applications, but not all of that code? (a) actual workload mix, (b) application suite, (c) application kernel, (d) synthetic benchmarks, (e) peak performance.
 
@@ -183,7 +178,7 @@ The instructions matter as much as the programs: they fix how a run is done, so 
 Three well-known suites:
 
 - **TPC** (Transaction Processing Performance Council): databases, web servers, data mining and other transaction processing.
-- **EEMBC** (Embedded Microprocessor Benchmark Consortium, pronounced "embassy"): embedded processing, such as the processors in cars, video players, printers and phones.
+- **EEMBC** (Embedded Microprocessor Benchmark Consortium, pronounced "embassy"): embedded processing, such as the processors in cars, video players, printers and phones. A processor being tested for use in a car would be measured with EEMBC, not TPC.
 - **SPEC**: engineering workstations and raw processors. Its workloads are mostly processor-bound rather than input/output (I/O) intensive. The suite tries to cover the range of uses a high-performance processor might see.
 
 The SPEC slide breaks the suite down into individual workloads:
@@ -193,7 +188,7 @@ The SPEC slide breaks the suite down into individual workloads:
 | gcc (GNU Compiler Collection) | Software development (compiler) |
 | bwaves, lbm | Fluid dynamics |
 | Perl | String processing |
-| CactusADM | Physics simulation |
+| CactusADM | Physics simulation (relativity) |
 | xalancbmk | Extensible Markup Language (XML) parsing |
 | calculix, dealII | Differential equation solvers |
 | bzip | Compression |
@@ -256,12 +251,14 @@ Steps 3 and 4 should match exactly, since 1386 / 450 = 3.08. They do: the exact 
 |---|---|---|---|
 | Geometric mean | 7.66 s | 11.15 s | 1.455 |
 
-Note: one source writes the geometric-mean ratio upside down, as (9 x 10 x 5)^(1/3) / (18 x 7 x 11)^(1/3), and the speedups as 9/18, 10/7, 5/11. Both of those expressions evaluate to 0.687 (450 / 1386 = 0.325, cube root 0.687), which is the speedup of Y over X. To get 1.455 the numerator must be Y's times, and the speedups must be 18/9, 7/10 and 11/5.
+Note: one source writes the geometric-mean ratio upside down, as (9 x 10 x 5)^(1/3) / (18 x 7 x 11)^(1/3), and the speedups as 9/18, 10/7, 5/11. Both of those expressions evaluate to 0.687 (450 / 1386 = 0.325, cube root 0.687), which is the speedup of Y over X. To get 1.455 the numerator must be Y's times, and the speedups must be 18/9, 7/10 and 11/5. The lecture's spoken derivation makes the same slip; its table (2, 0.7, 2.2) has the right orientation.
 
 ### The rule
 
 - Arithmetic mean: fine for the execution times of a single machine.
 - Geometric mean: use for anything that is a ratio, such as speedups. Never average ratios arithmetically.
+- If you summarize with average execution times, compute each machine's average time first and take the speedup of those averages. Do not compute per-application speedups and then average them.
+- The geometric mean of the speedups equals the speedup of the machines' geometric-mean times. It does not equal the speedup of their arithmetic-mean times. Mixing an arithmetic mean of times with a geometric mean of speedups gives two different answers again.
 
 **Quiz:** An old laptop and a new laptop are compared on two representative workloads. Old-to-new speedup is 2 for homework formatting and 8 for the virus scanner. What is the overall speedup from old to new?
 
@@ -296,7 +293,7 @@ The lecture figure for this slide shows the three factors side by side, each wit
 | Clock cycle time | Processor design | A design that does less work per cycle can use a shorter cycle |
 | | Circuit design, transistor physics | Faster circuits and better transistors finish the same per-cycle work in less time |
 
-Computer architecture works mostly on the two middle levers: the ISA and the processor design. The other levers sit mostly outside computer architecture.
+Computer architecture works mostly on two levers: the ISA and the processor design. The other levers sit mostly outside computer architecture.
 
 ### Tradeoffs
 
@@ -363,7 +360,7 @@ What is the execution time?
 4. Time per cycle at 4 GHz is 1 / (4 x 10^9) s.
 5. CPU time = 105 x 10^9 / (4 x 10^9) = 105 / 4 = 26.25 s.
 
-As a check, the average CPI is 105 / 50 = 2.1, and 50 x 10^9 x 2.1 / (4 x 10^9) gives the same 26.25 s. Branches are a fifth of the instructions but 40 of the 105 billion cycles, which is the reason a single assumed CPI of 1 would understate the time by more than half.
+As a check, the average CPI is 105 / 50 = 2.1, and 50 x 10^9 x 2.1 / (4 x 10^9) gives the same 26.25 s. Branches are a fifth of the instructions but 40 of the 105 billion cycles. Assuming a CPI of 1 for every instruction would give 12.5 s, less than half the true 26.25 s.
 
 ## Amdahl's Law
 

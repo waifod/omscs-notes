@@ -75,10 +75,10 @@ A 3-stage pipeline maps onto these steps:
 | Stage | Work |
 |---|---|
 | 1 | Index into the set; read tags and valid bits |
-| 2 | Compare tags, decide hit or miss and which way; locate the data (one source also starts the data read here) |
-| 3 | Read (or finish reading) the data, apply the offset, return it to the processor |
+| 2 | Compare tags, decide hit or miss and which way; begin the data read |
+| 3 | Finish the data read, apply the offset, return it to the processor |
 
-The two sources place the start of the data read differently, in stage 2 or stage 3. The idea is the same in both: the tag check is separated from the data read, and that separation is what makes the cache pipelinable even though the array read itself is awkward to split.
+The lecture begins the data read in stage 2 and finishes it in stage 3. What makes the cache pipelinable is that the tags and valid bits are read first and the data is read only after the hit is known, so those two parts can be separate stages.
 
 ### Typical level 1 caches
 
@@ -116,7 +116,7 @@ Two problems keep this from working as advertised.
 - **Permissions.** The TLB also holds each page's read, write and execute (RWX) permissions. A real processor must check them on every access, so it reads the TLB on hits anyway, and the energy saving disappears.
 - **Per-process addresses.** A virtual address only means something within one process. Two processes can use the same virtual address for different physical data, and a virtually tagged cache cannot tell them apart. The TLB avoids this by holding per-process translations; the cache has no such information. The fix is to flush the cache on every context switch, and each return to a process then starts with a burst of misses.
 
-How bad the flush is depends on scale. Context switches happen roughly every 1 ms, while a clock cycle is 1 to 10 ns, so a switch comes every 100,000 to 1,000,000 cycles. That sounds rare, but a large cache takes many misses to refill, and the refill is paid again after each switch.
+How bad the flush is depends on scale. Context switches happen roughly every 1 ms, which is millions of cycles at gigahertz clock rates. That sounds rare, but a large cache takes many misses to refill, and the refill is paid again after each switch.
 
 ### Virtually indexed, physically tagged (VIPT)
 
@@ -147,7 +147,7 @@ One question remains: aliasing, which a VIPT cache avoids only if it is small en
 
 ### The aliasing problem
 
-A virtually accessed cache takes the TLB off the path of a cache hit, which is the reason to build one. It also has a built-in correctness problem called aliasing: two or more virtual addresses (VAs) can legally refer to the same physical-memory location. The usual way this happens is `mmap()`. Process A maps part of a file at one virtual page, process B maps the same part of the same file at a different virtual page, and both pages now point at one physical page. The lecture figure shows the two virtual address spaces with pages A and B drawn as arrows into the same physical page.
+A virtually accessed cache takes the TLB off the path of a cache hit, which is the reason to build one. It also has a built-in correctness problem called aliasing: two or more virtual addresses (VAs) can legally refer to the same physical-memory location. The usual way this happens is `mmap()`. A program maps part of a file at one virtual page, then maps the same part of the same file at a second virtual page in the same address space. Both pages now point at one physical page. This is separate from the context-switch problem above: the two aliases belong to one process, so flushing on a switch does not help. The lecture figure shows one virtual address space with pages A and B drawn as arrows into the same physical page.
 
 If the cache picks its set with virtual index bits, the two aliases can land in different sets. A write through one alias then goes unseen by the other.
 
@@ -301,11 +301,11 @@ Even the MRU hit, which changes nothing, still has to read all four counters to 
 
 NMRU approximates LRU by remembering only which line in each set is the MRU line. On a replacement it picks any other line, for example at random.
 
-The state is one MRU pointer per set of log2(n) bits: 1 bit for a 2-way set, 2 bits for a 4-way set. LRU for a 4-way set needs four 2-bit counters, 8 bits in all.
+The state is one MRU pointer per set of log2(n) bits: 1 bit for a 2-way set, 2 bits for a 4-way set. LRU for a 4-way set needs four 2-bit counters, 8 bits in all. So NMRU keeps N times less state than LRU for an N-way set.
 
 Note: one source says NMRU reduces the overhead "to log2(n) such counters" versus n counters. The saving is one log2(n)-bit pointer versus n counters of log2(n) bits each. The same source writes "which of the two sets" where it means lines within a set.
 
-NMRU works reasonably well. Its hit rate is slightly below LRU, and because a hit updates at most one small pointer, hit time can drop (from 2 cycles to 1 in the lecture's example). It protects only the MRU line and knows nothing about the order of the rest, so the second-most-recently used line can be evicted early. The next policy stays cheap but tracks the non-MRU lines better.
+NMRU works reasonably well. Its hit rate is slightly below LRU, and because a hit updates at most one small pointer, hit time can drop. The lecture's point is that if the lower hit rate is what lets the hit time go from 2 cycles to 1, the trade can be worth it. It protects only the MRU line and knows nothing about the order of the rest, so the second-most-recently used line can be evicted early. The next policy stays cheap but tracks the non-MRU lines better.
 
 ### Pseudo-LRU (PLRU)
 
@@ -461,7 +461,7 @@ Hardware prefetching needs no program change: the processor or cache watches the
 | Stride-based | Accesses a fixed distance apart (A, A+d, A+2d, ...) | An address an integer multiple of the stride ahead |
 | Correlating | Any sequence that repeats | The block that followed the current one last time |
 
-The stride figures show accesses at a constant interval and the prefetcher reaching an integer multiple of the stride ahead.
+The stride figures show accesses at a constant interval and the prefetcher reaching an integer multiple of the stride ahead. The prefetcher picks the multiple so that the data arrives just in time, the same timing argument as the choice of `pdist` above, except that the hardware makes the choice.
 
 The correlating prefetcher keeps a history table. In the figures it records "A then B", then "B then C"; when A recurs it prefetches B, and on B it prefetches C. A linked list is the typical use: its nodes sit at arbitrary addresses, but repeated traversals of an unchanged list visit them in the same order.
 
@@ -540,7 +540,7 @@ The lecture's comparison figure sets the two cases side by side, with stall time
 | Blocking | after the first miss completes | two miss latencies paid back to back, each partly overlapped |
 | Non-blocking | immediately | roughly halved |
 
-Overlapping three, four or more misses cuts the effective miss penalty further. Having several memory accesses in progress at once is called **memory-level parallelism (MLP)**.
+Overlapping three, four or more misses cuts the effective miss penalty further. Having several memory accesses in progress at once is called **memory-level parallelism (MLP)**. A blocking cache never gives memory more than one request at a time. A non-blocking cache sends overlapping requests, so the memory system must be able to serve them in parallel for the overlap to pay off.
 
 ### What miss under miss requires: MSHRs
 
@@ -553,7 +553,7 @@ The sequence on each miss:
 1. The MSHRs track every miss currently in progress.
 2. On a new miss, the cache compares the block address with all MSHRs.
    - **No match: a (true) miss.** The request is for a different block. The cache allocates a free MSHR, sends the request to memory and records which instruction to wake when the data arrives.
-   - **Match: a half-miss.** A fetch of this block is already under way. The cache adds the instruction to the existing MSHR and sends nothing new. In a blocking cache this access would have been a full miss.
+   - **Match: a half-miss.** A fetch of this block is already under way. The cache adds the instruction to the existing MSHR and sends nothing new. In a blocking cache this access would have been a hit, because the first miss would already have filled the block before the access was tried. It is a miss only because the non-blocking cache tries it early. The no-match case, by contrast, is a true miss: it would miss in a blocking cache too.
 3. When the data comes back, the cache wakes every instruction recorded in that MSHR and frees the MSHR for the next miss.
 
 A miss and a half-miss to the same block need not touch the same word. The common case is a program reading word 1 of a block (a true miss) and then word 2 of the same block (a half-miss).

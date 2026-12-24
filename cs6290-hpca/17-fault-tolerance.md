@@ -63,7 +63,7 @@ The quiz slide lists six events, and the pavement is the system under study:
 
 **Quiz:** With the pavement as the system, which step is the fault, which is the first error, and which is the failure?
 
-**Answer:** Fault = 2, first error = 3, failure = 5. The impact in step 2 is where something deviates from what the pavement is specified to handle; step 1 happens to the laptop and the bag, not to the pavement, so it is outside the system. The crack in step 3 is the first deviation in the pavement's internal state, and step 4 is the same error growing. The pavement only stops doing its job, carrying traffic, when it breaks in step 5. Step 6 is the repair, which belongs to the next topic's mean time to repair rather than to this chain.
+**Answer:** Fault = 2, first error = 3, failure = 5. Work backward: the failure is the first point where the pavement stops doing its job, the first error is the first change in its internal state, and the fault is the event that caused that change. The impact in step 2 is where something deviates from what the pavement is specified to handle; step 1 happens to the laptop and the bag, not to the pavement, so it is outside the system. The crack in step 3 is the first deviation in the pavement's internal state, and step 4 is the same error growing. The pavement only stops doing its job, carrying traffic, when it breaks in step 5. Step 6 is the repair, which belongs to the next topic's mean time to repair rather than to this chain.
 
 ## Reliability, MTTF, MTTR and availability
 
@@ -84,7 +84,7 @@ The lecture figure draws these as two boxes. A failure moves the system from acc
 
 Reliability measures continuous service accomplishment: how long the system stays in the accomplishment state before an interruption. Its usual metric is the mean time to failure (MTTF), the average length of an accomplishment period.
 
-Example: a service that runs for two years and is interrupted once a month has 24 accomplishment periods of about one month each, so MTTF = 1 month. The two years of operation do not make it more reliable; the monthly interruptions set the number.
+Example: system A runs for one year, is down for one year, and repeats. System B runs for one month, is down for one month, and repeats. Both are in service accomplishment half the time, so both have 50% availability. System A has MTTF = 1 year and system B has MTTF = 1 month, so A is far more reliable. Availability is the fraction of time in service; reliability is how long each stretch of service lasts before an interruption.
 
 ### Availability and MTTR
 
@@ -107,7 +107,7 @@ The quiz figure is a timeline for one hard disk:
 | Works | 4 months | then the heads stick |
 | Repair | 2 months | diagnose and unstick the heads |
 | Works | 14 months | then a head breaks |
-| Repair | 3 months (would be) | disk thrown away and replaced instead |
+| Repair | 3 months | the fix would take 3 months, so the disk is thrown away and a new one bought |
 
 **Quiz:** What are the MTTF, the MTTR and the availability of this system?
 
@@ -118,7 +118,7 @@ The quiz figure is a timeline for one hard disk:
 3. Availability = 10 / (10 + 2) = 10 / 12 = 0.8333.
 4. Check with totals instead of means: (3 × 10) / (3 × 10 + 3 × 2) = 30 / 36 = 0.8333. The means and the totals give the same ratio because both totals are 3 times their mean, and the 3 cancels.
 
-Caveat: the third repair never happened, since the disk was replaced, yet the answer counts its 3 months as one of the 3 repairs. The source does not say why. If you instead dropped that repair, the disk would be up 30 months and down 3, an availability of 30 / (30 + 3) = 0.909. Plugging MTTR = (1 + 2) / 2 = 1.5 into the formula gives 10 / 11.5 = 0.8696 instead, which matches no real timeline: the means are then taken over different counts (3 failures, 2 repairs), and the formula assumes one repair per failure. The quiz avoids this by counting 3 repairs, and its intended answer is 83.33%.
+The third repair is counted like the other two: the quiz has three working periods and three repair periods of 1, 2 and 3 months, so 3 failures and 3 repairs. Using only the first two repairs would give a different ratio (30 / (30 + 3) = 0.909 on totals, or 10 / 11.5 = 0.8696 with MTTR = 1.5, which averages over different counts than the formula assumes) and is not what the quiz intends.
 
 ## Kinds of faults by cause and duration
 
@@ -189,12 +189,12 @@ A second diagram shows three techniques. Each one either detects errors, recover
 
 **Checkpointing (recovery).** The system saves its state at regular intervals while it is working correctly. When an error is detected, it restores the last saved state and continues from there. This suits systems that see many transient and intermittent faults: a transient fault does not recur after the restore, and an intermittent one can be handled by restoring again each time it shows up. There are two caveats:
 
-- Saving and restoring must be quick. If recovery takes too long, users see it as a service interruption, and the point of tolerating the fault is lost. "Too long" is judged against what the service can afford to be down for.
+- Saving and restoring must be quick. If recovery takes too long, users see it as a service interruption, and the point of tolerating the fault is lost. "Too long" is judged against what the service can afford to be down for. For example, if the service promises an answer to every web query within one second and recovery finishes inside that second, no service interruption happens at all.
 - Checkpointing only recovers. It cannot tell that something went wrong, so it needs a separate detection technique, such as two-way redundancy.
 
 **Two-way redundancy (detection).** Two modules do the same work and their results are compared. If they disagree, the system rolls back. This only detects the error. A mismatch says that one of the two is wrong, not which one, so a recovery technique such as checkpointing has to supply the rollback point.
 
-**Three-way redundancy (detection and recovery).** Three or more modules do the same work and vote, and the majority result is used. A fault in one module is outvoted, so it never becomes an error at the system level. This technique handles both detection and recovery on its own. With three modules it tolerates any fault confined to one module, but is not guaranteed to survive faults in two modules at once; more modules tolerate more, as the next topic shows. The cost is at least three times the hardware of an unprotected system, plus the voter.
+**Three-way redundancy (detection and recovery).** Three or more modules do the same work and vote, and the majority result is used. A fault in one module is outvoted, so it never becomes an error at the system level. This technique handles both detection and recovery on its own. With three modules it tolerates any fault confined to one module, and this holds for any behavior of that module, even a module built to be malicious, since the other two outvote it. It is not guaranteed to survive faults in two modules at once; more modules tolerate more, as the next topic shows. The cost is at least three times the hardware of an unprotected system, plus the voter.
 
 | Technique | Detects | Recovers | Main cost or limit |
 |---|---|---|---|
@@ -216,7 +216,7 @@ N-module redundancy generalizes the two-way and three-way schemes from the previ
 
 ### Dual-module redundancy
 
-With two modules, a mismatch says something went wrong but not which result to trust. DMR therefore detects; recovery needs something else, such as rolling back to a checkpoint. The guarantee counts faulty modules, not faults: any number of faults inside the same module still produce one mismatch and are detected. If both modules are faulty, they may produce the same wrong answer and the comparison passes.
+With two modules, a mismatch says something went wrong but not which result to trust. DMR therefore detects; recovery needs something else, such as rolling back to a checkpoint. The guarantee counts faulty modules, not faults: any number of faults inside the same module still produce one mismatch and are detected. If both modules are faulty, the comparison still catches faults that affect different results, and misses them only when both modules produce the same wrong answer for the same result.
 
 ### Triple-module redundancy
 
@@ -226,8 +226,8 @@ With three modules, the two that agree outvote the third. TMR corrects one fault
 
 The space shuttle ran five computers on the same tasks and voted on the results. The response depended on how many results were wrong in a vote:
 
-1. One wrong result: four correct results win, and operation continues normally.
-2. Two wrong results: the three correct results still win, so there is no failure yet. The mission is aborted anyway.
+1. One wrong result: four correct results win, and operation continues normally. A mission is expensive, so one failed computer must not end it.
+2. Two wrong results: the three correct results still win, so there is no failure yet. The mission is aborted anyway. With three good computers left, there is still time to land safely.
 3. Three wrong results: the correct results no longer form a majority, so the vote can return a wrong answer or none, and the failure can be catastrophic.
 
 The abort at two wrong results is the point of the design. Two faulty computers leave a margin of exactly one; the crew abandons the mission while the vote still produces correct answers, so the third case should never happen in flight. This is a reasonable thing to want from a spacecraft.
@@ -245,7 +245,7 @@ The quiz slide (17-016A) shows three identical computers placed side by side on 
 
 **Answer:** Only the alpha particle strike. It flips state in one processor, the other two still agree, and they outvote it. The other three events hit all three computers at once. A collapse or an earthquake damages everything on the desk, and a design mistake is present in every copy of the same processor, so all three can return the same wrong answer and the vote confirms it.
 
-Voting assumes the copies fail independently. Events that hit every copy together (common-mode faults) defeat it, however many copies there are. Placing the computers in different locations handles the building collapse and the earthquake. The design mistake needs more: the processors must be replaced with ones that do not have the bug, since three copies of the same bug agree with each other.
+Voting assumes the copies fail independently. Events that hit every copy together (common-mode faults) defeat it, however many copies there are. Placing the computers in different locations handles the building collapse and the earthquake. The design mistake needs more: the three computers must use different processor designs, so that a single design mistake affects only one of them and the other two still agree. Three copies of the same design carry the same bug and agree with each other.
 
 ## Parity, ECC/SECDED and Reed-Solomon for memory and storage
 
@@ -278,6 +278,8 @@ An ECC adds enough check bits to locate a flipped bit, not just notice it. The c
 
 - one bit flipped: the code detects it, identifies the bit, and fixes it;
 - two bits flipped: the code detects that something is wrong but cannot fix either bit.
+
+With one flipped bit in a protected module the system keeps going and nobody notices. With two, the system is told about the error but cannot continue normally, because the data cannot be corrected.
 
 Dynamic random access memory (DRAM) modules sold as "ECC DRAM" use such a code on every stored word, so single-bit flips are corrected silently during reads.
 
@@ -337,7 +339,7 @@ RAID 0 replaces the single disk with two disks that together look like one. It a
 
 Because consecutive stripes sit on different disks, they can be read in parallel. Two effects follow:
 
-- Throughput roughly doubles on average. The buses and controllers are faster than the disks, so they do not become the new bottleneck.
+- Throughput roughly doubles on average. The buses and controllers are faster than the disks, so they do not become the new bottleneck. The doubling needs the requested stripes to be spread over both disks. If every requested stripe happens to sit on the same disk, the array delivers only one disk's throughput. On average the requests are spread well enough to get close to 2x.
 - Latency drops, because requests spend less time queued behind each other.
 
 ### Reliability
@@ -359,7 +361,9 @@ f_N = N × f_1
 MTTF_N = MTTDL_N = 1 / f_N = MTTF_1 / N
 ```
 
-For two disks, MTTF_2 = MTTF_1 / 2. A single disk typically has MTTF_1 of 10 to 100 years, so a two-disk array lands at 5 to 50 years. That still sounds comfortable, but the MTTF keeps shrinking as disks are added, and a large enough array fails on a short timescale and needs a drive replacement.
+The reason is counting. If one disk has a failure rate of one millionth per second, its MTTF is 1 million seconds, and a million working disks lose about one disk per second. Half a million lose about half a disk per second. So N working disks fail N times as often as one.
+
+For two disks, MTTF_2 = MTTF_1 / 2. A single disk typically has MTTF_1 of 10 to 100 years, so a two-disk array lands at 5 to 50 years. At the low end that is not comfortable. Disks are typically used for 5 or 6 years, and a two-disk array of 10-year disks has an MTTF of 5 years, so with two, three or four disks in RAID 0 the array can be expected to fail at least once before it is retired. The MTTF keeps shrinking as disks are added.
 
 Note: one source gives the two-disk range as "5 to 10 years"; halving 10 to 100 years gives 5 to 50 years.
 
@@ -379,6 +383,8 @@ A RAID 0 array has four disks. Each disk has 200 GB of capacity, 10 MB/s of thro
 
 **Answer:** 25,000 hours. MTTF_4 = MTTF_1 / 4 = 100,000 / 4 = 25,000 hours. In years, using 8,760 hours per year: 100,000 / 8,760 = 11.4 years for one disk, and 25,000 / 8,760 = 2.9 years for the array. Four times the speed, one quarter of the life.
 
+Compared with a planned service life of 5 to 6 years, one disk (11.4 years on average) will usually outlast it, but the four-disk array (2.9 years on average) will usually fail first. With that MTTF, four disks in RAID 0 should not have been used.
+
 Note: one source rounds the single-disk figure to "approximately 12 years"; 11.4 years is closer to 11. Its array figure of about 3 years (2.9) is fine.
 
 ## RAID 1 mirroring, reliability with and without replacement, and quiz
@@ -391,6 +397,8 @@ RAID 1 improves reliability by mirroring: both disks hold the same data. The fig
 |---|---|---|
 | Write | The data goes to each disk; the two writes happen at the same time | 1x |
 | Read | Each read uses one disk, so reads (several independent ones, or the two halves of one large read) can be split between the two disks | 2x |
+
+Unlike RAID 0, there is no unlucky access pattern. Every block is on both disks, so reads can always be split evenly and the 2x holds.
 
 The array tolerates any fault confined to one disk. A bad sector on one disk is read from the other; if one disk dies entirely, the other carries on alone.
 
@@ -513,9 +521,11 @@ Take a five-disk RAID 4 (four data disks D0 to D3, one parity disk P) and a writ
 | 1: read D1, D2, D3; new parity = new D0 ⊕ D1 ⊕ D2 ⊕ D3 | 3 | 2 (new D0, new P) | yes, reads = data disks - 1 |
 | 2: read old D0 and old P; new parity = old P ⊕ old D0 ⊕ new D0 | 2 | 2 (new D0, new P) | no, always 2 + 2 |
 
+The read of old D0 is needed only if the old value is not already known.
+
 Approach 2 works because old D0 ⊕ new D0 marks exactly the bits the write flips. XOR-ing that mask into the old parity flips the same bits in the parity. A 4-bit example: old D0 = 1010, new D0 = 1100, old P = 0110. The mask is 1010 ⊕ 1100 = 0110. New P = 0110 ⊕ 0110 = 0000. Approach 1 agrees: D1 ⊕ D2 ⊕ D3 = old P ⊕ old D0 = 1100, and 1100 ⊕ new D0 = 0000.
 
-Note: one source counts approach 1 as 3 reads and 1 write. The new data and the new parity both have to be written, so it is 2 writes.
+Note: the lecture says approach 1 costs "three reads and a write", counting only the parity write. The new data also has to be written in both approaches, so the full count is 3 reads and 2 writes against 2 reads and 2 writes.
 
 Approach 2 is the one used, but it still puts a read and a write on the parity disk for every write in the array, whichever data disk is targeted. The parity disk is the write bottleneck. RAID 5 removes it by spreading parity over all disks.
 
@@ -621,7 +631,7 @@ Note: the source says each array gains "256 bits (log2(256) = 8)". The 256 is pe
 **Answer:** (a). Both add 2M bits, so storage cost is not the tiebreaker. Option (a) wins on design and on fault coverage:
 
 1. **One array design for both products.** With separate parity arrays, the data array is the same part whether the memory is protected or not. A protected memory is the unprotected one plus two more of the same arrays. Option (b) forces a wider, protected-only array design, so the choice of protection is baked into every chip.
-2. **Parity spread across modules.** The lecture says option (a) gives a "geographic distribution" of parity over the data, so error detection is not confined to a single data module. One way to read this: in option (a), each parity bit covers bits taken from four different data arrays (for example, bits 0 to 3 of a word go to the first parity array and bits 4 to 7 to the second). A fault in one data array then shows up as a single bad bit in a parity group, which parity can detect. In option (b), each array checks only its own bits, so error detection is confined to a single data module, and a fault that corrupts an even number of bits within one parity group of that array leaves the parity unchanged and goes undetected.
+2. **Whole-array failures stay visible.** In option (a), each parity bit covers bits taken from four different data arrays: bits 0 to 3 of a word go to the first parity array and bits 4 to 7 to the second. Now suppose one data array fails as a unit, for example its row decoder selects the wrong row, or the array returns zeros for a whole row. With option (b), the wrong row still carries its own parity bits, which match its own data, so the check passes and nothing is reported. With option (a), the parity bits live in other arrays that read the correct row. The failed array returns a wrong bit in every 8-bit word, the parity in the other arrays no longer matches, and the error is detected. The same holds in general: the further the protection bits are from the data they protect, the more likely they survive a large failure in a single component. This is the same reasoning as spreading the three computers of the N-module quiz over different locations.
 
 This is the same idea as RAID 4 at a smaller scale: keep the check information in its own unit, computed across the data units, rather than inside each one.
 
@@ -644,11 +654,11 @@ A four-disk example, with the parity block moving one disk to the right on each 
 ### Performance
 
 - Reads: every disk holds data, so with N disks in the array, read throughput is N times one disk. RAID 4 gets only N - 1, because its parity disk holds no data.
-- Writes: a small write still needs 4 accesses: read and write the data block, read and write the parity block. In RAID 4 every write hits the same parity disk, so a RAID 4 array writes at 1/2 the rate of one disk whatever its size and however many writes are waiting. In RAID 5 different writes usually touch different parity disks, so the 4 accesses spread across the array and write throughput becomes N/4 times one disk.
+- Writes: a small write still needs 4 accesses: read and write the data block, read and write the parity block. In RAID 4 every write hits the same parity disk, so a RAID 4 array writes at 1/2 the rate of one disk whatever its size and however many writes are waiting. In RAID 5 different writes usually touch different parity disks, so the 4 accesses spread across the array and write throughput becomes N/4 times one disk. With 8 disks, RAID 5 writes at 8/4 = 2x one disk; RAID 4 still writes at 1/2x.
 
 ### Reliability and capacity
 
-Both are the same as RAID 4. One disk's worth of capacity goes to parity, and the array survives any single disk failure but loses data if a second disk fails before the first is repaired. Spreading the parity around changes where it lives, not how much of it there is.
+Both are the same as RAID 4. One disk's worth of capacity goes to parity, and the array survives any single disk failure but loses data if a second disk fails before the first is repaired. Spreading the parity around changes where it lives, not how much of it there is. Each disk holds data in some rows and parity in others, so after one disk fails every row can still be read or rebuilt; after two fail, some rows lose two blocks and cannot be rebuilt.
 
 The takeaway: always pick RAID 5 over RAID 4. It has the same capacity and the same MTTF, more throughput, and needs no extra hardware.
 
@@ -690,7 +700,7 @@ The breakdown into first-failure time (20,000 hours) and survived first failures
 
 ### Two check blocks per group
 
-RAID 6 takes the RAID 5 layout and gives each group of blocks two redundant blocks instead of one. The figure shows this layout. The two blocks are of different types:
+RAID 6 takes the RAID 5 layout and gives each group of blocks two redundant blocks instead of one. The figure shows this layout. The two blocks must be of different types: two ordinary parity blocks would give the same equation twice and could not recover two lost blocks.
 
 | Block | Role |
 |---|---|
@@ -711,7 +721,7 @@ The extra protection only pays off in one case: a second disk fails before the f
 
 ### Is RAID 6 overkill?
 
-The argument for overkill: a failed RAID 5 disk is replaced in, say, 3 days. A disk has an MTTF of years, so the chance that a second, independent disk fails inside that 3-day window is small. The repair time, MTTR, is short compared with the time to the next failure.
+The argument for overkill: a failed RAID 5 disk is replaced in, say, 3 days. A disk has an MTTF of years, so the chance that a second, independent disk fails inside that 3-day window is small. The repair time, MTTR, is short compared with the time to the next failure. With a spare disk on site, which a data center usually has, replacement takes under an hour, and the chance of a second failure in that hour is smaller still.
 
 The weak point is the word "independent". Failures can be correlated, and the lecture's example is an operator:
 

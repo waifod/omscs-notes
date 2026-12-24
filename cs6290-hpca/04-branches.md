@@ -189,7 +189,7 @@ The not-taken predictor mispredicts 12% of instructions (0.12); the better predi
 | 14-stage, 1 instruction/cycle | stage 11 | 10 cycles | 1 + 0.12 x 10 = 2.2 | 1 + 0.01 x 10 = 1.1 | 2.2 / 1.1 = 2.0 |
 | 14-stage, 4 instructions/cycle | stage 11 | 10 cycles (40 instruction slots) | 0.25 + 0.12 x 10 = 1.45 | 0.25 + 0.01 x 10 = 0.35 | 1.45 / 0.35 = 4.14 |
 
-Step by step for the last row: a 4-wide pipeline finishes 4 instructions per cycle at best, so its ideal CPI is 1/4 = 0.25. The misprediction terms are 0.12 x 10 = 1.2 and 0.01 x 10 = 0.1. Adding the ideal CPI gives 1.45 and 0.35, and 1.45 / 0.35 = 4.142, which rounds to 4.14. This 4-wide, 14-stage design is the one closest to a modern processor.
+Step by step for the last row: a 4-wide pipeline finishes 4 instructions per cycle at best, so its ideal CPI is 1/4 = 0.25. The misprediction terms are 0.12 x 10 = 1.2 and 0.01 x 10 = 0.1. Adding the ideal CPI gives 1.45 and 0.35, and 1.45 / 0.35 = 4.142, which rounds to 4.14. This 4-wide, 14-stage design is the one closest to a modern processor. In instructions per cycle, the not-taken predictor leaves the 4-wide machine at 1 / 1.45 = 0.69, worse than a scalar pipeline. The 99% predictor brings it to 1 / 0.35 = 2.9, close to its ideal of 4.
 
 The pattern is the point: the same accuracy gain is worth 1.22x on a short scalar pipeline, 2x on a deep one, and 4.14x on a deep, wide one. Better prediction helps everywhere, and the help grows with depth and with issue width.
 
@@ -305,7 +305,7 @@ The simplest BHT entry is a single bit:
 | 0 | not a taken branch | PC + 4; the BTB is not read |
 | 1 | taken branch | target read from the BTB |
 
-In the lecture figure, PC_NOW feeds both tables, and the BHT bit selects between the incremented PC and the BTB's target. When the branch resolves, a wrong BHT bit is corrected. One source adds that a branch wrongly predicted not taken also gets its target written into the BTB. That follows from the design: the BTB holds only taken branches, so a branch's target goes in when it is first found taken.
+In the lecture figure, PC_NOW feeds both tables, and the BHT bit selects between the incremented PC and the BTB's target. When the instruction resolves, the BHT entry is written with the outcome. If it was a taken branch, the entry becomes 1 and the target is written into the BTB. If it was a non-branch or a not-taken branch, the entry becomes 0 and the BTB is not touched, so the BTB only holds targets that are really needed.
 
 Because each entry is one bit, the BHT can have many entries and few conflicts, while the BTB stays small, since it needs entries only for branches that are taken.
 
@@ -485,6 +485,8 @@ The N moves the counter from 11 to 10, which still predicts taken, so the next T
 
 The first two taken outcomes walk the counter up into the weak-taken state. From then on the outcomes alternate, and each one bounces the counter between the two weak states, always landing on the side opposite to the next outcome. Every prediction is wrong.
 
+To build such a sequence for any predictor, make each outcome the opposite of what the predictor currently predicts. From a strong state, one outcome against the prediction reaches a weak state. From there, outcomes that alternate against each prediction keep the counter bouncing between the two weak states.
+
 This particular counter could be modified so that this sequence stops being a total loss, but that only moves the problem. Every predictor has some sequence on which it mispredicts 100% of the time. A good predictor makes that sequence rare in real programs, not impossible.
 
 ## 2-bit counter initialization and wider counters
@@ -500,7 +502,7 @@ Each entry of the BHT now holds a 2BC, with the four states from the previous se
 | 01 (weak) | N N N | 01 00 00 | all correct |
 | 01 (weak) | T T T T | 01 10 11 11 | wrong, right, right, right: 1 misprediction |
 
-If the first guess is right, both starts predict perfectly. If it is wrong, a strong start pays two mispredictions before it flips and a weak start pays one. On this evidence a weak start looks better, and either weak state (01 or 10) gives the same one-miss behavior.
+If the first guess is right, both starts predict perfectly. If it is wrong, a strong start pays two mispredictions before it flips and a weak start pays one. On this evidence a weak start looks better, and either weak state (01 or 10) gives the same one-miss behavior. If a weak start is used, weak taken is the slightly better choice, because taken branches are a little more common than not-taken ones.
 
 ### The alternating branch
 
@@ -724,6 +726,8 @@ The unshared version with the same 2^11 entries and 11-bit history costs 11 + 2 
 
 Note: the same source writes the total as "26 KBi"; its note defines only the 2^10 prefix, and the "B" reads as bytes. The figure is 26,624 bits, which is 26 Kibit or 3.25 KiB.
 
+The widths do not have to match. With a 10-bit PC index and a 16-bit history, the history table has 2^10 entries of 16 bits and the counter table has 2^16 counters: 2^10 x 16 + 2^16 x 2 = 16,384 + 131,072 = 147,456 bits, about 144 Kibit. The lecture calls this "tens of kilobits", which is loose. It is still far below the unshared design with a 16-bit history, which needs 2^16 counters in every entry.
+
 ### Collisions
 
 The PC and history combination is not guaranteed unique, so two different branches (each with its own history) can land on the same counter and disturb each other. A single branch collides with itself only if its history is wider than the counter-table index and has to be truncated. In practice this is rare if the counter table is large relative to the history table. Each counter entry is only 2 bits, so a large counter table is cheap.
@@ -872,7 +876,7 @@ Prediction looks up the PC in all three at once, then picks in priority order:
 - Otherwise, if the local predictor's tag matches, use the local prediction.
 - Otherwise, use the 2BC.
 
-Update always trains the 2BC. If the branch was predicted correctly, the local and global entries are also updated wherever the branch is present. If it was mispredicted, the branch is inserted into the local predictor; if the local predictor also mispredicts it, the branch is inserted into the global predictor.
+Update always trains the 2BC. It also trains the local entry if the branch is present there, and the global entry if the branch is present there, whether or not the prediction was right. Separately, if the branch is not in the local predictor and the 2BC mispredicts it, the branch is inserted into the local predictor. If the local predictor also does not predict it well, the branch is inserted into the global predictor.
 
 The presence check uses tags. In the local predictor, some PC bits index the history table, and the matching entry of a tag array beside it stores upper PC bits of the branch that owns the entry. Several branches can map to the same entry, but only the one whose tag matches is predicted there; for the rest, the local predictor reports a miss.
 
@@ -925,6 +929,8 @@ A small stack fills up in deeply nested code. There are two policies:
 **Answer:** Wrap around. Take `main()` calling `doit()`, which calls `func()`, then `doless()`, then `add()` many times; deeper functions are smaller and called more often. With one entry and do not push, `doit()`'s return address holds the entry, every inner return mispredicts, and only the final return from `doit()` is right. With two entries, do not push saves one misprediction at `doit()`'s return and one at `func()`'s; the many inner returns still miss. Wrap around keeps the most recent return addresses, so the frequent inner returns hit and only the rare outer returns miss.
 
 Either policy mispredicts sometimes. The real stack still holds the correct address, so the pipeline recovers at the usual misprediction cost. Wrap around simply mispredicts less.
+
+The rule is to count mispredictions saved per entry. Under do not push, an entry stays occupied by a large function's return address for the whole function and saves one misprediction. Under wrap around, an entry is freed within a few instructions, so it is reused for many small calls.
 
 ### Knowing that an instruction is a `RET`
 

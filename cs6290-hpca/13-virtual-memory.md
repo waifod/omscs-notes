@@ -161,8 +161,6 @@ As the OS maps pages to frames, the frames fill up after four pages. The other f
 
 The pages that do not fit in physical memory are kept on the hard disk. At any moment, part of what a program regards as its memory is in physical memory and part is on disk.
 
-The OS chooses which pages go to disk. It pages out the ones that have not been accessed recently, so the heavily used pages stay resident in physical memory. When a program later asks for a page that is on disk, the OS brings it back. This is the same idea as a cache: physical memory holds the recently used pages, and the disk plays the role of the larger, slower level behind it.
-
 ### The processor cannot use disk pages directly
 
 Loads and stores reach only physical memory. The processor has no way to read or write a page while it sits on disk. A page on disk must first be copied into a frame in physical memory, and only then can the access proceed. This lesson does not cover how that copy is triggered.
@@ -304,7 +302,7 @@ The quiz slide lists a flat page table system and asks for the total page table 
 2. Size per process: 2^20 x 8 bytes = 8 x 2^20 bytes = 8 MB. (One source writes this as "8 x 2^20" with no unit; it means bytes, so 8 MB.)
 3. Two processes: 2 x 8 MB = 16 MB.
 
-Why: the 1 MB and 1 GB usage figures are distractors, because a flat table has an entry for every possible page whatever the process uses. The 2 GB of physical memory does not matter either, since pages beyond it live on disk. Besides the 32-bit virtual addresses and the 4 KB page size, the number that matters is the entry size, 8 bytes, which follows from the 64-bit physical address the system is built to support.
+Why: the 1 MB and 1 GB usage figures are distractors, because a flat table has an entry for every possible page whatever the process uses. The 2 GB of physical memory does not matter either, since pages beyond it live on disk. The entry size is set by the largest physical address the design supports, not by the memory installed, so that memory modules can be added later without changing the page table format. Besides the 32-bit virtual addresses and the 4 KB page size, the number that matters is the entry size, 8 bytes, which follows from the 64-bit physical address the system is built to support.
 
 ## Multi-level page table structure
 
@@ -522,7 +520,7 @@ This is the same kind of decision as choosing the cache block size in Lesson 12:
 
 Two data points:
 - x86 processors typically use 4 KB pages. When x86 was designed, the concern about wasted memory pushed designers toward small pages.
-- For 64-bit processors in the 2010s and later, with memories of GB to TB, a page of around 1 MB is still small relative to memory, and the waste from internal fragmentation stays modest.
+- Memories are now much larger, so the waste from internal fragmentation, even with 1 MB pages, is small compared with total memory. If a processor were designed today, its page size would probably be closer to 1 MB than to 4 KB.
 
 Note: one passage of the awpala notes says page sizes are "typically on the order of 4 KB to 64 KB". That range describes the sizes used in the lesson's own examples, not the design range. The same notes, and the drharris notes, give the general answer as a few KB to a few MB, which also covers the 1 MB example above.
 
@@ -543,7 +541,7 @@ Without translation, a load or store takes three steps:
 With translation, steps 1 and 2 stay, and three more come before the data access:
 
 3. Compute the physical address of the PTE: the page table's base address plus the page number scaled by the entry size. Fast.
-4. Read the PTE. Fast only if the page table sits inside the processor; slow if it is in memory, slower still if it is on disk.
+4. Read the PTE. Fast only if the page table sits inside the processor; because it cannot be guaranteed to fit there, it is normally in memory, and the read is slow.
 5. Form the physical address from the frame number in the PTE and the page offset from the VA. Fast.
 
 Then the cache is accessed with the physical address, sometimes going on to memory. The lecture figure for this part shows the two step lists side by side, with and without translation.

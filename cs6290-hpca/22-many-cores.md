@@ -57,17 +57,16 @@ A mesh is also convenient to manufacture. Its links run only between neighbours 
 
 ### Other topologies
 
-A mesh is one of several **point-to-point networks**, meaning networks built from dedicated links between pairs of nodes rather than one shared medium. The lecture's figure shows the mesh, the torus and the flattened butterfly. The table below lists these, the hypercube, and the bus for comparison:
+A mesh is one of several **point-to-point networks**, meaning networks built from dedicated links between pairs of nodes rather than one shared medium. The lecture's figure shows the mesh, the torus and the flattened butterfly. The table below lists these and the bus for comparison:
 
 | Topology | Structure | Layout |
 |---|---|---|
 | Bus | One link shared by all cores | Simple, does not scale |
 | Mesh | Each core linked to its adjacent cores | Flat, no crossing links |
 | Torus | A mesh whose edge tiles are also linked to the tiles on the opposite edge, wrapping around both horizontally and vertically | Wraparound links cross the grid, so it is less flat than a mesh |
-| Flattened butterfly | A more advanced topology | Less flat |
-| Hypercube | Another advanced topology | Less flat |
+| Flattened butterfly | A more advanced topology | Fancier than a torus; still reasonable to build on a chip |
 
-Of the point-to-point networks, the mesh is the easiest to build; the torus, flattened butterfly and hypercube trade some of that flatness for extra links.
+Of the point-to-point networks, the mesh is the easiest to build. The torus gives up some of that flatness because its wraparound links cross the grid; the flattened butterfly is fancier still but remains reasonable to build on a chip.
 
 The lecture does not go further into topologies. Detailed treatment of these and other network-on-chip topologies belongs to an advanced computer architecture course.
 
@@ -87,7 +86,7 @@ The cores want to send 4 × 10M = 40M messages per second in total. The bus carr
 
 Label the cores top-left (TL), top-right (TR), bottom-right (BR) and bottom-left (BL). The four links are TL-TR, TR-BR, BR-BL and BL-TL. Each core has two adjacent cores, reached in one hop, and one diagonal core, reached in two hops through either neighbour.
 
-Take TL. It sends 1/3 of its traffic to each of TR, BL and BR. The 1/3 bound for the diagonal core BR is split evenly over the two possible routes, 1/6 through TR and 1/6 through BL. The load TL puts on each link, as a fraction of one core's rate:
+Take TL. It sends 1/3 of its traffic to each of TR, BL and BR. The 1/3 of TL's traffic that is headed for the diagonal core BR is split evenly over the two possible routes, 1/6 through TR and 1/6 through BL. The load TL puts on each link, as a fraction of one core's rate:
 
 | link | direct traffic | diagonal traffic | total from TL |
 |---|---|---|---|
@@ -182,7 +181,7 @@ Sequential access works well under this scheme. Consecutive blocks fall in conse
 
 The cost is locality. A block is as likely to sit in a slice at the far corner of the chip as in the requesting core's own tile, so many LLC hits pay for several mesh hops.
 
-**Round-robin by page number (page interleaving).** The slice is chosen by the low bits of the page number instead. All blocks of one page then share a slice. The operating system (OS) already decides where pages go in physical memory, so it can pick page frames whose numbers map to the slice of the core that uses them, for example a thread's stack pages in that thread's own tile. LLC accesses become mostly local.
+**Round-robin by page number (page interleaving).** The slice is chosen by the low bits of the page number instead. All blocks of one page then share a slice. The operating system (OS) already decides where pages go in physical memory, so it can pick page frames whose numbers map to the slice of the core that uses them, for example a thread's stack pages in that thread's own tile. LLC accesses become mostly local. Data shared by several cores can sit in only one slice, so it is local to at most one of them; the gain is for data that one core mostly uses, such as a thread's stack.
 
 The figure contrasts the two placements. A small version, with 4 slices and pages of 4 blocks:
 
@@ -208,45 +207,41 @@ The quiz chip has 16 cores in a 4x4 mesh. Each tile holds a core, its private L1
 | Slices | 16, one per tile |
 | Set placement | round-robin over slices: set 0 in slice 0, set 1 in slice 1, ..., set 15 in slice 15, set 16 back in slice 0 |
 
-**Quiz:** The core in tile 0 executes a load word (LW) to address 0x1234567. It misses in both its L1 and its L2. To which tile's L3 slice is the request sent?
+**Quiz:** The core in tile 0 executes a load word (LW) to address 0x12345678. It misses in both its L1 and its L2. To which tile's L3 slice is the request sent?
 
-**Answer:** Tile 5. The block offset takes the low 8 bits of the address; the next 4 bits, which are the lowest bits of the set index, pick the slice. Those 4 bits are the hex digit 5.
+**Answer:** Tile 6. The block offset takes the low 8 bits of the address (0x78); the next 4 bits, which are the lowest bits of the set index, pick the slice. Those 4 bits are the hex digit 6.
 
 ### Working it out
 
 The rule from round-robin placement is that the slice number is the set index modulo the number of slices. With 16 slices, that is the low 4 bits of the set index.
 
-1. Block offset bits: log2(256) = 8. These are the two low hex digits, 0x67.
-2. Drop the offset: 0x1234567 shifted right by 8 bits is 0x12345.
-3. Slice bits: 16 tiles need log2(16) = 4 bits, which is exactly one hex digit. The low hex digit of 0x12345 is 0x5.
-4. The request goes to the L3 slice in tile 5.
+1. Block offset bits: log2(256) = 8. These are the two low hex digits, 0x78.
+2. Drop the offset: 0x12345678 shifted right by 8 bits is 0x123456.
+3. Slice bits: 16 tiles need log2(16) = 4 bits, which is exactly one hex digit. The low hex digit of 0x123456 is 0x6.
+4. The request goes to the L3 slice in tile 6.
 
-The full set index is not needed, since its low 4 bits already name the tile. For the curious, here it is anyway, because it confirms the shortcut:
+The full set index is not needed, since its least significant bits already name the tile. For the curious, here it is anyway, because it confirms the shortcut:
 
 - Number of blocks: 8 MB / 256 B = 2^23 / 2^8 = 2^15 = 32,768.
 - Number of sets: 32,768 / 16 ways = 2,048, so the index is log2(2,048) = 11 bits (address bits 8 to 18).
 - Sets per slice: 2,048 / 16 = 128.
-- Set index: 0x12345 AND 0x7FF = 0x345 = 837.
-- Slice: 837 mod 16 = 5, since 52 × 16 = 832 and 837 - 832 = 5.
-- The remaining high bits form the tag: 0x12345 shifted right by 11 bits is 0x24.
+- Set index: 0x123456 AND 0x7FF = 0x456 = 1110.
+- Slice: 1110 mod 16 = 6, since 69 × 16 = 1104 and 1110 - 1104 = 6.
+- The remaining high bits form the tag: 0x123456 shifted right by 11 bits is 0x246.
 
-Both routes give tile 5.
-
-Note: the lecture's answer is tile 6. The working above gives tile 5, and tile 6 is wrong.
+Both routes give tile 6.
 
 ### The address split
 
-The lecture's bit diagram does not encode 0x1234567. The correct split, with bit 0 on the right, is:
+For a 32-bit address, with bit 0 on the right, the eight hex digits split as follows:
 
-| Hex digit | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
-|---|---|---|---|---|---|---|---|
-| Binary | 0001 | 0010 | 0011 | 0100 | 0101 | 0110 | 0111 |
-| Bits | 27-24 | 23-20 | 19-16 | 15-12 | 11-8 | 7-4 | 3-0 |
-| Field | tag | tag | tag (bit 19), index (18-16) | index | slice (low 4 index bits) | offset | offset |
+| Hex digit | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| Binary | 0001 | 0010 | 0011 | 0100 | 0101 | 0110 | 0111 | 1000 |
+| Bits | 31-28 | 27-24 | 23-20 | 19-16 | 15-12 | 11-8 | 7-4 | 3-0 |
+| Field | tag | tag | tag | tag (bit 19), index (18-16) | index | slice (low 4 index bits) | offset | offset |
 
-The tag and index boundary falls inside the third digit, between bits 19 and 18. It does not matter for the slice.
-
-Note: the lecture says the "16 least-significant bits" of the index select the tile; it means the 4 bits that number 16 tiles, one hex digit.
+The tag is bits 31 to 19 and the index is bits 18 to 8. The tag and index boundary falls inside the fourth digit, between bits 19 and 18. It does not matter for the slice.
 
 ## Many-core challenge 3: directory size, on-chip and partial directory
 
@@ -289,7 +284,7 @@ Figure 22-020 shows what eviction involves. Let E be the victim entry chosen by 
 
 The procedure:
 
-1. For each presence bit set in E, send an invalidation to that tile's private caches.
+1. For each presence bit set in E, tell that tile's private caches to invalidate the block. A cache that holds a modified copy sends the data back and then invalidates.
 2. When all invalidations are done, every presence bit in E is 0.
 3. Drop E and install the new entry in its slot, with the requester's presence bit set to 1.
 
@@ -303,7 +298,7 @@ The lecture reopens its list of many-core challenges (figure 22-021). Coherence 
 
 ### The new problem
 
-The chip has a fixed power budget, say 100 W. That budget is split among the cores, so each added core lowers the power available per core. Less power per core means a lower voltage and frequency per core. A single-threaded program uses one core either way, so it runs slower on a chip with more cores. Adding cores makes a single-threaded program slower, which is not the usual direction of progress.
+The chip has a fixed power budget, say 100 W. That budget is split among the cores, so each added core lowers the power available per core. Less power per core means a lower voltage and frequency per core. A single-threaded program uses one core either way, so it runs slower on a chip with more cores. With 64 cores, a single-threaded program would get only 1/64 of the chip's power budget. Adding cores makes a single-threaded program slower, which is not the usual direction of progress.
 
 ### How much slower
 
@@ -402,7 +397,7 @@ The quiz in the previous topic showed that, under a fixed chip power budget, add
 This part, released in the second quarter (Q2) of 2013, targets laptops and other mobile devices.
 
 - Design power limit: 37 W for the whole chip.
-- 4 cores, each at a normal clock of 2.2 GHz.
+- 4 cores, each at a normal clock of 2.2 GHz. This is a maximum; on battery the chip can lower it even with all four cores busy.
 - Turbo clock with one core active: 3.2 GHz.
 
 The frequency gain is 3.2 / 2.2 = 1.45x. Using the cube law from the power-budget topic (dynamic power grows roughly as f cubed when voltage tracks frequency), the boosted core draws about 1.45 × 1.45 × 1.45 = 3.05, or roughly 3x, its normal power.
@@ -461,19 +456,19 @@ Assume the OS numbers slots so that each core's two SMT threads are adjacent. Th
 
 ### Placing 3 threads
 
-Suppose 3 threads are ready to run. A topology-blind OS puts them in the first 3 slots. Under this assumed numbering, slots 0 and 1 are the two SMT threads of the same core, and all three slots are on chip 0. Two threads now compete for one core's pipeline and its private caches, all three share one chip's LLC, and chip 1 sits idle.
+Suppose 3 threads are ready to run. A topology-blind OS puts them in the first 3 slots. Under this assumed numbering, slots 0 and 1 are the two SMT threads of the same core, and all three slots are on chip 0. Two threads now compete for one core's pipeline and its private caches, all three share one chip's LLC, and chip 1 sits idle. The naive mapping also leaves the second chip's large cache unused, so the system gets only about half of its total cache capacity.
 
 A smarter policy spreads the threads out to reduce competition for resources such as cache capacity. The preferred order:
 
 1. One thread per chip, until every chip has one. Each chip brings its own LLC, so this maximizes total cache capacity.
-2. Then one thread per core within each chip, until every core has one. The lecture gives the reason as fewer coherence and traffic problems; it also avoids two threads sharing one core's pipeline and private caches.
+2. Then one thread per core within each chip, until every core has one. Two SMT threads on one core compete for issue slots and the other resources of the out-of-order pipeline, so a thread that has a core to itself runs faster.
 3. Only then put more than one thread on a core using SMT.
 
 For 3 threads on this machine that gives: thread A on chip 0 core 0, thread B on chip 1 core 0, thread C on chip 0 core 1. No two threads share a core, and the load is split across both chips.
 
 ### Caveat
 
-The policy only works if the OS knows the hardware topology: which slots are SMT siblings, which cores share a chip. Most modern operating systems, including Windows, Linux and macOS, do detect this and schedule threads accordingly.
+The policy only works if the OS knows the hardware topology: which slots are SMT siblings, which cores share a chip. Most well-known operating systems, such as Windows and Linux, do detect this and schedule threads accordingly.
 
 ## Many-core challenges summary and course outro
 

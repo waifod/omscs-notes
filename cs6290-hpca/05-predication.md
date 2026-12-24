@@ -491,6 +491,8 @@ The branch average assumes each path runs half the time.
 Step by step:
 
 1. The predicated code always executes `MP.EQZ` and both ADDs: 3 instructions, 1.5 cycles.
+
+   A CPI of 0.5 means two instructions per cycle, so 3 instructions cost 1.5 cycles only if the unused half of the last cycle can be filled with other work from the program. The lecture assumes it can.
 2. The branch code executes 2.5 instructions on average: 1.25 cycles before mispredictions.
 3. The two break even when mispredictions add 1.5 - 1.25 = 0.25 cycles per execution.
 4. Each misprediction costs 10 cycles, so the break-even misprediction rate is 0.25 / 10 = 1/40 = 2.5%. One branch in 40 mispredicted.

@@ -61,7 +61,7 @@ The figure in the lecture draws both versions as trees. The chain has three leve
 | C2 | I2 | I3' |
 | C3 | I3 | |
 
-Same three instructions, 2 cycles instead of 3.
+Same three instructions, 2 cycles instead of 3. This needs a processor that can execute at least two instructions per cycle. On a one-instruction-per-cycle machine the regrouped code still takes 3 cycles.
 
 ### Caveat: associativity
 
@@ -178,7 +178,7 @@ This quiz applies the scheduling idea from the previous topic to a short program
 
 ### Setup
 
-The quiz slide lists six instructions, two load-add-store groups that the quiz assumes work on different memory locations:
+The quiz slide lists six instructions, two load-add-store groups that the lecture treats as independent of each other apart from the register name R1:
 
 ```mips
 LW  R1, 0(R2)    # I1
@@ -222,7 +222,7 @@ Six instructions plus two stalls: 6 + 2 = 8 cycles.
 
 ### Finding an instruction for the stall
 
-The stall in C2 needs an instruction that does not depend on I1. The second group (I4 to I6) has no true dependence on the first, provided 0(R2) and 0(R4) are different memory locations, which the quiz assumes; the code alone does not show it. If R2 and R4 held the same address, I4's load would depend on I3's store and could not move above it. The obstacle is that the second group reuses R1. Moving I4 above I2 as written would overwrite R1 before I2 and I3 read it (WAR hazards) and would reverse the order of two writes to R1, I2's and I4's (a WAW hazard). These are false dependences: they come from the register name, not from data flow.
+The stall in C2 needs an instruction that does not depend on I1. The second group (I4 to I6) has no true dependence on the first, provided 0(R2) and 0(R4) are different memory locations, which the lecture treats as given: it calls the second load independent of the first three instructions apart from the register R1. The code alone does not show it. If R2 and R4 held the same address, I4's load would depend on I3's store and could not move above it. The obstacle is that the second group reuses R1. Moving I4 above I2 as written would overwrite R1 before I2 and I3 read it (WAR hazards) and would reverse the order of two writes to R1, I2's and I4's (a WAW hazard). These are false dependences: they come from the register name, not from data flow.
 
 The compiler removes them by renaming. The second group gets a register nobody else uses, R10, in its destination and in the later instructions that read it. The source slide describes this as changing I4's target from R1 to R10; I5 and I6 must change with it, or they would read the wrong value. With the groups independent, the compiler interleaves them: I4 moves up to second position, and I3 moves down to fifth.
 
@@ -334,9 +334,7 @@ The remaining stall in C4 cannot be filled from inside the iteration. SW needs R
 
 ### Why if conversion does not fit
 
-In principle, if conversion could remove BNE: predicate the next iteration's instructions and pull them up into the stall slot. The catch is that each iteration needs its own new predicate. Computing it is extra work in every iteration, and a loop of a million iterations would need a million predicates. The overhead grows with the trip count and eats the one cycle it was meant to save. Loops are therefore not if-converted.
-
-Note: one source frames the cost as overhead that pays off only when the predicate is true, with the example of one true predicate in a million iterations. That does not match a loop branch, which is taken on every iteration but the last; the actual problem is the per-iteration predicate cost.
+In principle, if conversion could remove BNE: predicate the next iteration's instructions and pull them up into the stall slot. The catch is that each iteration needs its own new predicate, and a million-iteration loop would need a million of them. There is a second cost. If future iterations run under predicates, the processor executes them whether or not they are needed. A loop that sometimes runs a million times and sometimes once would have close to a million predicated-off iterations executing for nothing, which is very slow. Loops are therefore not if-converted.
 
 Note: the "each instruction takes 2 cycles" assumption looks like a slip at first, because the scheduling quiz gives ADD 1 cycle. Recomputing shows it is consistent: it yields exactly the 3 stalls before and 1 stall after that the sources report, and a 1-cycle ADD would give only 1 stall before scheduling. It differs from the earlier scheduling example, where ADD and ADDI took 3 cycles and caused two stalls each.
 
@@ -604,6 +602,8 @@ The sources describe this result differently. One says unrolling without schedul
 
 The unrolled loop runs 2500 cycles instead of 3000. CPI rose slightly, but the instruction count fell from 5000 to 4000, and the count wins.
 
+The lecture says "slightly lower" for 0.625 against 0.6. The number is slightly higher, and the lecture's own conclusion, that the CPI has not improved, matches that.
+
 ### Unrolled once and scheduled
 
 With twice as many instructions in the body, the compiler has more to reorder. It renames the second copy's register from R2 to R10, so the two loads no longer share a destination. It hoists the second LW and both ADDs, moves the ADDI up, and fixes the store offsets for the earlier decrement of R1:
@@ -644,7 +644,7 @@ Note: the same source says I6' waits until C3 because of R1 from I5'. I6' also n
 
 Total cycles for 1000 elements are 3000, 2000, 2500 and 1500 in the order original, scheduled, unrolled, unrolled and scheduled. These totals use the steady-state cycles per iteration and ignore start-up and drain, which change them by a cycle or two. The combination halves the original time.
 
-On CPI alone, unrolled and scheduled beats scheduled only slightly (0.375 against 0.4); the larger benefit is getting that CPI on 4000 instructions instead of 5000. Unrolling cuts the instruction count and hands the scheduler more independent instructions; scheduling turns them into a lower CPI. Unrolling more times gives the scheduler still more material. Under the iron law, execution time drops through both factors, with cycle time unchanged.
+On CPI alone, unrolled and scheduled beats scheduled only slightly (0.375 against 0.4); the larger benefit is getting that CPI on 4000 instructions instead of 5000. Unrolling cuts the instruction count and hands the scheduler more independent instructions; scheduling turns them into a lower CPI. Unrolling more times gives the scheduler still more material. For example, unrolled three times there are four independent loads, four independent adds and four independent stores, each group able to proceed in the same cycle. Under the iron law, execution time drops through both factors, with cycle time unchanged.
 
 ## Loop unrolling quiz
 
@@ -749,7 +749,7 @@ A worked example uses the array-update loop from the loop unrolling topic. Its b
 
 The dynamic instruction count goes down (8 x 500 = 4000 instead of 5 x 1000 = 5000), but the static code size, the number of instructions the program occupies in memory, goes up. "Code bloat" refers to the static size.
 
-Note: one source says the figure's loop grows "from 4 to 7" instructions. Neither loop in the lesson does that. Unrolling the 5-instruction lecture loop once gives 8 instructions, and unrolling the 4-instruction quiz loop (LW, ADD, ADDI, BNE) once gives 6: two LW, two ADD, one ADDI, one BNE. The figure may show a different loop, but neither lesson loop matches, so the count of 7 looks like a slip.
+Note: the lecture's own figure uses a generic loop of 4 instructions: a 3-instruction body and a branch. Unrolling once copies the body and keeps one branch, so the loop grows from 4 to 3 + 3 + 1 = 7 instructions. That is 3.5 executed instructions per original iteration instead of 4, but the code in memory is 7 instructions instead of 4. The loops used elsewhere in this lesson give different counts (5 to 8 for the array-update loop, 4 to 6 for the quiz loop) because their bodies and overhead differ.
 
 ### 2. Unknown iteration count
 
@@ -776,11 +776,12 @@ A call to a function normally runs this sequence:
 1. The caller does its upstream work.
 2. The caller places the parameters in the registers the calling convention prescribes, for example argument registers A0 and A1, sometimes with stack pushes and pops.
 3. A CALL instruction transfers control to the function (the green arrows in the lecture figure).
-4. The function body runs. In the lecture figure the body is a single instruction, `ADD RV, A0, A1`, which leaves its result in the return value register (RV).
+4. The function body runs. In the lecture figure the body is a single instruction, `ADD RV, A0, A1`, which leaves its result in the return value register (RV). A function may also first load its own parameters, for example from the stack.
 5. A RET instruction returns to the caller.
-6. The caller does its downstream work.
+6. After the return, the caller often copies the return value out of RV into the register it wants, for example RV to R7.
+7. The caller does its downstream work.
 
-Steps 2, 3 and 5 do no useful work for the program. They exist only because the code lives in a separate function.
+Steps 2, 3, 5 and 6, and any parameter loads inside step 4, do no useful work for the program. They exist only because the code lives in a separate function.
 
 ### The inlined version
 
@@ -791,12 +792,13 @@ In the second lecture figure the same function is inlined. The parameter setup, 
 | Parameter setup | move values into A0, A1 | none |
 | Transfer | CALL, then RET | none |
 | Body | `ADD RV, A0, A1` | `ADD R7, R7, R8` |
+| Result handling | copy RV to R7 | none, the ADD writes R7 directly |
 
 ### Benefits
 
 Inlining improves two of the three terms of the iron law, execution time = (number of instructions) x (CPI) x (cycle time):
 
-- Fewer instructions. The CALL, the RET and the parameter setup instructions are gone.
+- Fewer instructions. The CALL, the RET, the parameter setup, any parameter loads inside the function and the copy of the return value are gone.
 - Lower CPI. Without inlining, the compiler schedules three separate regions: the code before the call, the function body, and the code after the call. It cannot move instructions across the call boundary. After inlining these merge into one region, so the scheduler has more candidate instructions to reorder into stall slots.
 
 The net effect is a shorter execution time. The gain is largest for small functions, for two reasons. Their call and return overhead is large relative to the useful work in the body, so it is not amortized. And a small body offers almost nothing to reorder on its own, so merging it with the surrounding code is where its scheduling opportunities come from.
@@ -819,7 +821,7 @@ In the program text, inlining removed 3 overhead instructions (one RET and two C
 
 ### Choosing what to inline
 
-The compiler should inline judiciously, not every function at every call. Small functions are the good candidates. A practical rule: inline a function when its body is shorter than the instructions it replaces, meaning the parameter setup plus the CALL and RET. If every call site is inlined and the original function is dropped, inlining then shrinks the code as well as speeding it up. For a large body, the replicated code outweighs the overhead saved.
+The compiler should inline judiciously, not every function at every call. Small functions are the good candidates. A rough way to apply this (not stated in the lecture): inline a function when its body is shorter than the instructions it replaces, meaning the parameter setup plus the CALL and RET. If every call site is inlined and the original function is dropped, inlining then shrinks the code as well as speeding it up. For a large body, the replicated code outweighs the overhead saved.
 
 One set of notes also says inlined functions probably should not be called often. A reasonable reading (not stated in the lecture): that holds for the number of call sites, which drives code size. It does not hold for how often a call executes at run time: a call inside a hot loop is where removing the overhead pays the most.
 
@@ -922,13 +924,13 @@ Treat the loop body as a pipeline: each iteration passes through stages (load, c
 
 As an illustration with the lesson's loop (LW, ADD, SW, then the pointer update and branch), a steady-state pass could store the result of iteration i, add for iteration i+1 and load for iteration i+2. The load, add and store of one iteration now sit in different passes, far enough apart that the load and add latencies are hidden. The pointer update still has to be placed early in the pass, as in the instruction scheduling section, or the stall before the branch remains. Unrolling gets a similar effect by copying the body; software pipelining gets it by rearranging one copy, which is why the code stays close to its original size.
 
-Note: one source says the interleaving leaves "no dependencies". That overstates it. The dependencies within each iteration remain; the technique only spaces them far enough apart that they stop causing stalls.
+Within one rescheduled pass the instructions belong to different iterations, so none depends on another in that pass; each depends on an instruction from an earlier pass. The dependencies are not removed, only spaced far enough apart that they stop causing stalls.
 
 ### Trace scheduling
 
 Trace scheduling is if conversion extended (one source calls it "if conversion on steroids"). Where if conversion predicates a single branch, trace scheduling looks at code with many branches, picks the common path (the trace), and combines that path into one block with the branches between its pieces removed. The compiler can then schedule instructions freely across the whole block, much as the scheduling and if conversion section described for if-converted code.
 
-Removing the branches is only safe on the common path, so the compiler inserts checks into the trace. When a check finds that execution has actually left the common path, control goes to fix-up code that undoes or completes whatever the trace did out of order and then runs the off-path code correctly. The bet is that the common path is common enough for the occasional fix-up to be cheaper than scheduling around every branch.
+Removing the branches is only safe on the common path, so the compiler inserts checks into the trace. When a check finds that execution has actually left the common path, control goes to fix-up code that undoes or completes whatever the trace did out of order and then runs the off-path code correctly. The bet is that the common path is common enough for the occasional fix-up to be cheaper than scheduling around every branch. Leaving the trace costs twice: the off-trace code is not scheduled as well as the trace was, and the compensation code has to run first. After the off-trace block runs, the next block of the common path has to run again outside the trace, because the trace's copy of it was interleaved with the blocks before it. Only then does control jump to the code that follows the trace.
 
 ### Lesson outro
 

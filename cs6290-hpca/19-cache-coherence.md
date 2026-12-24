@@ -20,6 +20,8 @@ The figure shows two cores, `A` and `B`, each with a private L1, both connected 
 
 `B` gets `0` because `A` holds the new value in its write-back cache and has not written it to memory yet. Nothing forces it to. Each core can go on updating its own copy many times before any write-back reaches memory, so the copies can drift arbitrarily far apart.
 
+The problem is not limited to the first miss. After `B` caches `x = 0`, every later read of `x` on `B` is a hit and returns `0`, no matter how many times `A` writes. `B` never goes back to memory, so it never learns about the writes.
+
 This state, where one memory location seen from different cores holds different values, is called incoherence. A coherent system is one in which the private caches together behave as if there were a single memory.
 
 ### Quiz: what an incoherent system can produce
@@ -36,8 +38,8 @@ SW  Reg -> A
 
 **Answer:** `1`, `2` and `3`. The trouble sits at the two hand-off points, where one core's store is followed by the next core's load.
 
-- No lag at either hand-off: core 0 writes `1`, core 1 reads `1` and writes `2`, core 2 reads `2` and writes `3`. This is the intended result.
-- Lag at one hand-off: one core reads a stale value, so one increment is lost. For example, core 1 reads the stale `0` and writes `1`, and core 2 reads that `1` and writes `2`. A lag between core 1 and core 2 instead (core 2 reads core 0's `1`) also gives `2`.
+- No lag at either hand-off: core 0 writes `1` and replaces the block, so memory holds `1`; core 1 reads `1`, writes `2` and replaces the block; core 2 reads `2` and writes `3`. This is the intended result, and it happens only if each writer's block reaches memory before the next core reads.
+- Lag at one hand-off: a writer keeps the block in its own write-back cache, so memory still holds the old value when the next core reads. That core reads a stale value, so one increment is lost. For example, core 1 reads the stale `0` and writes `1`, and core 2 reads that `1` and writes `2`. A lag between core 1 and core 2 instead (core 2 reads core 0's `1`) also gives `2`.
 - Lag at both hand-offs: core 2 reads the initial `0` and writes `1`.
 - `0` is impossible: whatever core 2 reads, it adds 1 before storing.
 - `4` or more is impossible: at most two increments (cores 0 and 1) happen before core 2's, so the largest value core 2 can read is `2`, and it writes at most `3`.
@@ -66,7 +68,7 @@ Once enough time has passed after `C1`'s write, `C2` must see it. If some other 
 
 Writes to the same location are serialized. If two writes to `X` occur, every core, including the two cores that did the writing, must see them in the same order. No pair of cores may disagree about which value came first.
 
-This requirement does not depend on requirement 2. A slow core may see the writes late, but whenever it does catch up, it must see them in the agreed order and end on the value that order says is the most recent.
+Requirement 2 alone does not give this. If `C1` and `C3` write `X` and `C2` reads later, requirement 2 lets `C2` return either value, since it may take either write as the later one. Requirement 3 adds that all cores must make the same choice: if `C2` sees `C1`'s value as final, no other core may later read `C3`'s value. It does not say which order is correct. Two nearly simultaneous writes may be ordered either way, as long as every core agrees.
 
 ### Quiz: spin loops on a shared variable
 
@@ -96,6 +98,8 @@ print("Done 2!");
 (e) no output
 
 **Answer:** (a) and (b). Each core's loop spins until the other core writes the opposite value, so each loop is released by the other core. Which core gets out first depends on timing, so either order can print. Coherence guarantees that neither core spins forever: requirement 2 forces each core eventually to see the other's write, and requirement 3 makes both agree on the order of those writes. Every run therefore prints both lines, which rules out (c), (d) and (e).
+
+Case by case: a core stuck in its loop must keep seeing its own value as the last write. If both are stuck, each treats its own write as last, so they disagree about the order, which requirement 3 forbids. If only one is stuck, the other core has left its loop. It could do that only after seeing the stuck core's write, and its own final write came after that, so in the agreed order its write is later. Requirement 2 then says the stuck core must eventually see it and leave the loop. This is also why one core cannot finish before the other has started: each loop waits for the other core's write.
 
 Without coherence, all five outputs are possible. One or both cores can keep reading a stale copy of `A` in their own cache and never leave the loop. The set of outcomes of a coherent system is a subset of the outcomes of an incoherent one: anything a coherent machine prints, an incoherent machine might also print, but not the reverse.
 
@@ -130,7 +134,7 @@ How writes get ordered:
 - **Snooping:** every write is broadcast on a shared bus. All caches watch ("snoop") the bus, and the bus order is the order every core sees. The bus can become the bottleneck.
 - **Directory-based:** each block has an ordering point, called the directory, that orders all accesses to that block. Different blocks generally have different ordering points: blocks are spread across several directory slices, each serving a set of blocks, so no single structure carries all the traffic.
 
-Each pair maps to one coherence requirement. Update and invalidate satisfy requirement 2: reads eventually see writes. Snooping and directories satisfy requirement 3, write serialization: all cores see writes to one location in the same order. A design needs one option from each pair, and all four combinations are generally useful. The rest of the lesson takes them in turn: write-update snooping, write-invalidate snooping, and then directories.
+Each pair maps to one coherence requirement. Update and invalidate satisfy requirement 2: reads eventually see writes. Snooping and directories satisfy requirement 3, write serialization: all cores see writes to one location in the same order. A design needs one option from each pair, and all four combinations are possible. The rest of the lesson takes them in turn: write-update snooping, write-invalidate snooping, and then directories.
 
 ## Write-update snooping
 
@@ -185,14 +189,14 @@ Both caches end with A = 3. The bus carried the writes in one order, A = 1, then
 
 ### Quiz
 
-**Quiz:** Four cores, each with a single-block cache, use write-update coherence. The operations are, in order: core 0 `RD 0x700`; core 1 `RD 0x700`; core 2 `WR 0x700 ← 17`; core 3 `RD 0x700`. What does each cache hold at the end?
+**Quiz:** Four cores, each with a single-block cache holding a valid bit, a tag and the data, use write-update coherence. Memory holds 6 at address 0x700, so a cache that loads it has V = 1, tag 700 (hex) and data 6. The operations are, in order: core 0 `RD 0x700`; core 1 `RD 0x700`; core 2 `WR 0x700 ← 17`; core 3 `RD 0x700`. What does each cache hold at the end?
 
 **Answer:** All four caches hold block 0x700 with V = 1 and value 17, and memory also holds 17. Step by step, where C0 to C3 are the caches of cores 0 to 3:
 
 | After | C0 | C1 | C2 | C3 | Why |
 |---|---|---|---|---|---|
-| 1: core 0 RD | 0x700, old value | empty | empty | empty | miss, filled from memory |
-| 2: core 1 RD | old value | old value | empty | empty | miss, filled from memory |
+| 1: core 0 RD | 0x700, 6 | empty | empty | empty | miss, filled from memory |
+| 2: core 1 RD | 6 | 6 | empty | empty | miss, filled from memory |
 | 3: core 2 WR 17 | 17 | 17 | 17 | empty | write broadcast (and written through to memory); C0 and C1 snoop it and update |
 | 4: core 3 RD | 17 | 17 | 17 | 17 | miss, filled from memory, which is current |
 
@@ -218,7 +222,7 @@ Worked example, memory initially A = 6:
 | 4 | Right WR A ← 20, broadcast | 20, D = 0 | 20, D = 1 | 6 |
 | 5 | Right replaces A | 20, D = 0 | gone | 20 |
 
-Without D, step 2 would also write 17 to memory, wasted if the right core writes again. In step 3 memory holds the stale 6, so the dirty right cache supplies 17 over the bus, which is also faster than memory. Only step 5 writes memory.
+Without D, step 2 would also write 17 to memory, wasted if the right core writes again. In step 3 memory holds the stale 6, so the dirty right cache supplies 17 over the bus, which is also faster than memory. To do this, a cache with D = 1 must now snoop reads as well as writes: when it sees a read for a block it holds dirty, it responds first and memory's response is suppressed. Only step 5 writes memory.
 
 Responsibility moves with the last write. If the right cache holds A dirty and the left core does WR A ← 30, the left cache broadcasts it; the right cache updates to 30 and clears D; the left cache sets D = 1. Only the last writer's replacement writes memory.
 
@@ -359,11 +363,9 @@ The lecture summarizes the trade-off in a table:
 
 | Application does | Write-update | Write-invalidate |
 |---|---|---|
-| Burst of writes to one address (for example, repeated updates to a running result) | Every write sends an update and competes for the bus (bad) | First write invalidates; later writes are local hits (good) |
+| Burst of writes to one address (for example, repeated updates to a running result) | Every write sends an update and competes for the bus. This causes bus contention, uses more energy, and makes writes slower (bad) | First write invalidates; later writes are local hits (good) |
 | Writes to different words of one shared block (for example, initializing the block) | One update per word written (bad) | First write invalidates; later writes are local hits (good) |
-| Producer-consumer, write then read (for example, a shared buffer) | Producer sends updates; consumer hits (good) | Producer invalidates; consumer misses and re-reads from the producer (bad) |
-
-Note: one source says bursts of updates give slower writes "due to increased energy consumption". Energy is not the cause; the writes are slower because every update contends for the bus.
+| Producer-consumer, write then read (for example, a shared buffer) | Producer sends updates; consumer hits (not great, but about the best possible, since the data has to travel) | Producer invalidates; consumer misses and re-reads from the producer (bad) |
 
 The table alone does not settle the choice: invalidate wins two of the rows and update wins one. The deciding case is thread migration, when the operating system moves a thread to another core:
 
@@ -725,12 +727,12 @@ Four cores C0 to C3 with private caches run MOESI (the states above plus O). Blo
 |---|---|---|---|---|---|---|
 | S1 | {E,I,I,I} | 1 | 0 | 0 | 1 | no holders; memory supplies A, C0 gets E |
 | S2 | {M,I,I,I} | 1 | 0 | 0 | 1 | E allows a silent write |
-| S3 | {O,S,I,I} | 2 | 1 | 1 | 2 | forwarded to C0, which replies with data and keeps the dirty copy in O |
+| S3 | {O,S,I,I} | 2 | 1 | 1 | 2 | forwarded to C0, which replies with data and goes to O |
 | S4 | {O,S,S,I} | 3 | 1 | 1 | 3 | directory answers C2 from memory |
 | S5 | {O,S,S,S} | 4 | 1 | 1 | 4 | same for C3 |
 | S6 | {M,I,I,I} | 5 | 4 | 4 | 5 | C0 in O must ask; 3 invalidations, 3 acknowledgements, then the response to C0 |
 
-In S4 and S5 the O state buys nothing. The presence bits show that C0 and C1 hold A. The source serves C2 and C3 "via main memory" without forwarding but never gives D after S3. Since the directory forwards whenever a presence bit and D are both 1, that only works if the directory cleared D in S3 and memory took a copy of C0's data as it passed through. The source states neither, but nothing else fits. The directory then treats A as clean and answers from memory, and C0's O copy goes unused. A D-plus-P entry has no way to record that C0 holds A in O rather than S, so it cannot route the read to C0 instead. A richer entry would.
+In S4 and S5 the O state buys nothing. The presence bits show that C0 and C1 hold A. The lecture serves C2 and C3 from memory without forwarding anything, because the directory no longer sees the block as dirty. The directory forwards whenever a presence bit and D are both 1, so D must have been cleared in S3. The lecture does not say how memory got C0's data; for memory to be correct, it must have captured the data when C0 replied in S3. The directory then treats A as clean and answers from memory, and C0's O copy goes unused. C0's copy is in O, but the directory entry treats A as clean, which is why C0 is never asked to supply data. A D-plus-P entry has no way to record that C0 holds A in O rather than S, so it cannot route the read to C0 instead. A richer entry would.
 
 The totals pair up: each request gets one response (5 and 5), and each forwarded message gets one reply (4 and 4): C0 answers the S3 read with data, and in S6 the directory collects every invalidation acknowledgement before granting write access.
 
@@ -761,7 +763,7 @@ False sharing exists because coherence is tracked per block, not per word. If tw
 
 ### False sharing quiz
 
-Memory has two blocks of four words each. Block 0 holds A and B, and block 1 holds X, Z and W. Caches C0 to C3 start empty.
+Memory has two blocks of four words each: block 0 holds A, B, C and D, and block 1 holds X, Y, Z and W (a 16-byte block of four 4-byte words). Caches C0 to C3 start empty.
 
 | Step | Program 1 | Program 2 | Program 3 |
 |---|---|---|---|

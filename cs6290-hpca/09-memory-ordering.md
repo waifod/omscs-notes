@@ -166,9 +166,9 @@ In the running case I5 reads address 174 from memory. Later, I4 computes its add
 | 74 | different location; the memory read was correct | none, I5 stands |
 | 174 | same location; I5 read the value from before I4's store | recover |
 
-Recovery is driven by the store. When a store computes its address, it scans the later loads in the LSQ. Any later load with the same address that has already completed may have read a stale value, so it is treated as wrong. That load is marked incomplete and executed again, and every instruction that consumed its wrong result is redone as well. In the example, I4 resolving to 174 sends I5 back to execute, this time receiving I4's value.
+Recovery is driven by the store. When a store computes its address, it scans the later loads in the LSQ. Any later load with the same address that has already completed may have read a stale value, so it is treated as wrong. That load is marked incomplete and executed again, and the lecture has the load and all the instructions after it redone, since some of them may have used the wrong value. A narrower scheme could redo only the instructions that consumed the value, but the lecture does not describe one. In the example, I4 resolving to 174 sends I5 back to execute, this time receiving I4's value.
 
-Note: one source describes recovery only as the store marking the matching completed loads incomplete. That step is correct but partial; the instructions that already used the stale value must also re-execute.
+Note: one source describes recovery only as the store marking the matching completed loads incomplete. That step is correct but partial; the instructions after the load, which may already have used the stale value, must also re-execute.
 
 ### Why processors go anyway
 
@@ -221,7 +221,7 @@ The outcome depends on whether I3's address equals I5's, that is, whether R7 (fr
 | not X | No conflict. I3 writes an unrelated location, I5's value stands, and executing I5 early was a pure gain. |
 | X | Conflict. In program order, I5 should have read the value I3 stores, the contents of R4. Instead R8 holds the old value of X that was in memory before the store. I5 and anything that consumed R8 used a stale value. |
 
-The second case is the risk the policy accepts. Nobody could have known the addresses matched when I5 ran, because R7 did not exist yet. When I3 resolves its address, it finds that a later, already completed load matches. That load and its dependents must be redone.
+The second case is the risk the policy accepts. Nobody could have known the addresses matched when I5 ran, because R7 did not exist yet. When I3 resolves its address, it finds that a later, already completed load matches. That load, and the instructions after it, must be redone; the section on loads past unresolved stores gives the mechanism.
 
 Corrections to one source's wording:
 
@@ -286,7 +286,7 @@ LW R1, 0(R4)   # I5
 SW R1, 4(R4)   # I6
 ```
 
-Each load misses in the cache, and a miss takes 40 cycles. The quiz also assumes no store-to-load forwarding: the quiz states that every load misses and never mentions forwarding, and its answer has every load send a request to memory. Under in-order load-store execution a load therefore waits for the store before it and then misses. With forwarding as described in the in-order section, I3 and I5 would take their values from the LSQ instead. Each store copies the word just loaded to the next word. The addresses chain: `0(R3)` is the same location as `4(R2)` (that is, R3 + 0 = R2 + 4), and likewise `0(R4)` is the same location as `4(R3)`. Each load therefore depends, through memory, on the store just before it. Register renaming does nothing for this, because the dependency lives in memory.
+Each load misses in the cache, and a miss takes 40 cycles. For this quiz, every load goes to memory and misses, as in the lecture; the answer does not use store-to-load forwarding. Under in-order load-store execution a load therefore waits for the store before it and then misses. Each store copies the word just loaded to the next word. The addresses might chain: if R2 + 4 equals R3 + 0, then I3 reads the word that I2 writes, and likewise I5 and I4 if R3 + 4 equals R4 + 0. Whether they are equal is not known when the loads are sent. Register renaming does nothing for this, because the dependency lives in memory.
 
 ### The out-of-order schedule
 
@@ -301,7 +301,7 @@ If loads run as soon as their addresses are known, all three miss requests go ou
 | I5 (LW) | C3 | C43 (3 + 40) | n/a |
 | I6 (SW) | n/a | n/a | C44 |
 
-Total: 44 cycles. It is also wrong. I3 reads `0(R3)`, the word I2 writes, but I3 sends its request in C2, forty cycles before I2 stores in C42. I3 gets the stale memory value, and so does I5 with respect to I4. The loads ran early relative to the stores they depend on.
+Total: 44 cycles. This is safe only if the addresses differ. If R2 + 4 equals R3 + 0, I3 was sent forty cycles before I2 stores in C42, so it would read a stale value (and the same for I5 and I4). The lecture accepts that risk and assumes a recovery mechanism will repair it.
 
 ### The in-order schedule
 
@@ -335,7 +335,7 @@ Another source poses the same question (how many cycles to run the program in or
 
 ### What the comparison shows
 
-In-order takes 126 cycles against 44 for out-of-order. 126 / 44 is about 2.86, so the lecture's "nearly 3x" holds. The gap comes almost entirely from serializing the cache misses: two extra 40-cycle latencies account for 80 of the 82 extra cycles, and the other 2 come from each later load waiting for the store before it. Reordering loads and stores is worth a lot, but this schedule ignores the LSQ and reads wrong values. In this program every store address is known from the start, so with forwarding, under in-order load-store execution or under option 2 or option 3, each load would find the matching earlier store in the LSQ and take its value by forwarding instead of reading memory. Recovery is only needed when a store's address is still unknown. The next two topics go back to store-to-load forwarding and work it through on a larger LSQ example.
+In-order takes 126 cycles against 44 for out-of-order. 126 / 44 is about 2.86, so the lecture's "nearly 3x" holds. The gap comes almost entirely from serializing the cache misses: each extra iteration of request, 40-cycle miss and store costs 42 cycles, so the two extra iterations add 84; the out-of-order schedule already spends 2 cycles staggering its requests, which leaves 82. Reordering loads and stores is worth a lot, but the out-of-order schedule can read wrong values and needs recovery. In-order execution needs no recovery and costs 126 cycles whatever the addresses are. Outside the quiz, an LSQ with forwarding would let a load whose matching store has its address and value ready take the value without a miss. The next two topics go back to store-to-load forwarding and work it through on a larger LSQ example.
 
 ## Store-to-load forwarding questions
 
@@ -426,7 +426,7 @@ Entries commit in order from the oldest pointer, which advances one entry per co
 
 Final cache: 0x3290=0, 0x3410=25, 0x3418=1234, 0x3300=1.
 
-Note: one source shows the lecture writing 17 into the cache at 41775's commit and then says 41779 replaces 17. The store's value is -17 (load 41777 received -17 by forwarding from it), so the cache holds -17 after 41775 commits and 41779 replaces -17. The 17 is a dropped sign in the lecture.
+Note: one source shows the lecture writing 17 into the cache at 41775's commit and then says 41779 replaces 17. The store's value is -17 (load 41777 received -17 by forwarding from it), so the cache holds -17 after 41775 commits and 41779 replaces -17. The 17 is a dropped sign in the lecture. The lecture also says -16 once, when store 41775 gets its value; every later use, including the forwarded load 41777, is -17.
 
 ### Why stores write at commit
 
@@ -520,7 +520,7 @@ The follow-up figure lists four candidate sources for the value the `LW` receive
 | Candidate | Applies? | Why |
 |---|---|---|
 | Result broadcast | No | Only instructions that produce a register result broadcast it. A store produces no register result. |
-| RS | No | An RS only captures operands for its own instruction; it never hands values to later instructions. Stores do not sit in RSes this way in any case. |
+| RS | No | A store has no RS; its LSQ entry plays that role. An RS only captures operands for its own instruction and never hands values to later instructions. |
 | ROB entry | No | A ROB entry holds a register result between broadcast and commit. A store has no register result, so it puts nothing there. |
 | LSQ entry | Yes | The store keeps its address and value in its LSQ entry. A later load searches earlier LSQ entries for a matching address and takes the value from the match. |
 

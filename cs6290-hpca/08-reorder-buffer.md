@@ -17,6 +17,8 @@ Four instructions run under Tomasulo with these execution latencies: DIV 40 cycl
 | I3 | MUL F0, F2, F4 | C3 | C14 | C19 |
 | I4 | SUB F8, F2, F6 | C4 | C14 | C15 |
 
+Note: the lecture says the load finishes in C15, but it also dispatches I3 and I4 in C14, which requires the F2 broadcast by C13. The table uses C13; the argument does not depend on the exact cycle.
+
 How the cycles come out:
 
 - I1 dispatches in C2 and executes for 40 cycles, C2 through C41, so it writes in C42.
@@ -96,7 +98,7 @@ Done is needed because an instruction gets its ROB entry at issue, long before i
 
 ### Issue and commit pointers
 
-Entries sit in the ROB in program order, and the ROB works as a first-in first-out (FIFO) queue with two pointers, which most texts call tail (Issue, where new instructions enter) and head (Commit, the oldest entry):
+Entries sit in the ROB in program order, and the ROB works as a first-in first-out (FIFO) queue with two pointers. The lecture calls the Issue pointer the head and the Commit pointer the tail. Many textbooks use the opposite names for a FIFO queue, so state the role (issue end or commit end) whenever you write either name:
 
 - Issue points to the free entry that the next issued instruction will take. Issue fills it and advances.
 - Commit points to the oldest instruction still in the ROB, the next one to write its register. Commit advances when that entry is done and its value has been written.
@@ -132,7 +134,7 @@ The instruction leaves the IQ only if there is a free ROB entry and a free RS of
 - It also goes into the ROB at the Issue pointer, entry 6 in the figure, and the Issue pointer moves to entry 7.
 - The ROB entry records the opcode, REG = R1 and Done = 0.
 - The RAT entry for R1 now points to ROB6, not to the RS.
-- Each source operand is filled in as before, with the ROB in place of the RS: if the RAT names a ROB entry for that register and the entry is done, the RS copies VAL from the ROB; if the entry is not done, the RS stores the ROB number and waits for its broadcast; otherwise it copies the value from REGS. The done check is not in the sources: the pseudocode by the course teaching assistant (TA), Nolan, in the drharris course notes always stores the ROB number when the RAT holds one, but a finished entry has already broadcast and will not broadcast again, so the RS must read VAL instead. The RS also stores the opcode and its own destination tag, ROB6.
+- Each source operand is filled in as before, with the ROB in place of the RS: if the RAT names a ROB entry for that register and the entry is done, the RS copies VAL from the ROB; if the entry is not done, the RS stores the ROB number and waits for its broadcast; otherwise it copies the value from REGS. The lecture states this rule when its example reaches C48: until the RAT is pointed back at REGS, an instruction that reads the register "would have found the value in the ROB, or would have had to wait for the value". The pseudocode by the course teaching assistant (TA), Nolan, in the drharris course notes always stores the ROB number when the RAT holds one; that omits the case of a finished entry, which has already broadcast and will not broadcast again. The RS also stores the opcode and its own destination tag, ROB6.
 
 ### Dispatch
 
@@ -170,7 +172,7 @@ Note: awpala says commit always points the RAT at REGS. drharris (TA Nolan's pse
 
 The block diagram is the Tomasulo one plus a box. The IQ feeds the RSes, the RSes feed the execution units, and each RAT entry points either at the RF or at the ROB entry of the instruction producing that register (in plain Tomasulo, at an RS). Each cycle the ROB may commit a done result to the RF. Two pointers bound the in-flight instructions.
 
-Note: awpala calls the issue end HEAD and the commit end TAIL. That is the reverse of the FIFO convention given with the Issue and Commit pointers.
+Note: awpala's HEAD (issue) and TAIL (commit) match the lecture; only the textbook convention differs.
 
 ### Quizzes
 
@@ -242,7 +244,7 @@ State just before the branch commits:
 
 ### Recovery at commit
 
-The processor acts on the misprediction only when the Commit pointer reaches the flagged branch entry. Committing the branch writes nothing to REGS. At that moment REGS holds exactly the state right before the branch: every older instruction has committed and no younger one has. That is the whole point of in-order commit.
+In the lecture's basic scheme the processor acts on the misprediction when the Commit pointer reaches the flagged branch entry. The lecture also says recovery can start at that point or earlier, depending on the misprediction strategy; the steps below describe the basic scheme. Committing the branch writes nothing to REGS. At that moment REGS holds exactly the state right before the branch: every older instruction has committed and no younger one has. That is the whole point of in-order commit.
 
 Recovery then takes these steps:
 
@@ -284,7 +286,7 @@ Label:
 
 Suppose `BEQ` is predicted not taken but is in fact taken. The `DIV` executes speculatively and divides by zero, possibly before the branch has resolved. Without a ROB the processor could already be inside the handler for an instruction the program never runs.
 
-With a ROB, the `DIV` entry is only tagged as an exception. Commit reaches the mispredicted `BEQ` first, recovery flushes `DIV` and every later wrong-path entry, and the tagged exception is never handled.
+With a ROB, the `DIV` entry is only tagged as an exception. Commit reaches the mispredicted `BEQ` first, recovery flushes `DIV` and every later wrong-path entry, and the tagged exception is never handled. The lecture allows recovery at the branch's commit or earlier, depending on the misprediction strategy.
 
 The two cases share one rule: an exception is an invalid result, and handling waits until the faulting instruction commits. That delay gives the exact resume point and removes phantom exceptions for free.
 
@@ -346,7 +348,7 @@ Note: the source glosses Executing as "not yet broadcast, i.e., not yet committe
 | `ADD R1,R4,R4` | Done | Unexecuted |
 | `ADD R3,R2,R2` | Done | Unexecuted |
 
-Why: the exception is handled when `DIV` reaches commit, so everything older commits first. `LW` must finish and commit, and may hold things up; `ADD R3,R4,R5` is already Done and commits right after it. `DIV` then reaches commit carrying the exception and cannot commit. Commit stops, `DIV` and the two younger `ADD`s are flushed as if never fetched, and control goes to the handler. Their Done results lived only in the ROB, so nothing visible is lost.
+Why: the exception is handled when `DIV` reaches commit, so everything older commits first. `LW` must finish and commit, and may hold things up; `ADD R3,R4,R5` is already Done and commits right after it. `DIV` then reaches commit carrying the exception and cannot commit. Commit stops, `DIV` and the two younger `ADD`s are flushed as if never fetched, and control goes to the handler. Their Done results lived only in the ROB, so nothing visible is lost. This is the same flush as branch misprediction recovery, triggered by an exception at commit.
 
 ## RAT updates on commit
 
@@ -431,9 +433,9 @@ An instruction whose operands are ready executes in the cycle after issue, and i
 
 Issue needs a free RS and a free ROB entry; both are available throughout.
 
-- C1: I1 issues into ROB1. Its RS gets destination tag (Dst-Tag) ROB1 and reads R3 = 45 and R4 = 5 straight from the ARF. RAT R2 -> ROB1.
-- C2: I1 dispatches and its RS is freed. Execution starts at C2 and takes 40 cycles (C2 to C41), so the result is written at C2 + 40 = C42. I2 issues into ROB2, reads R5 = 3 and R6 = 4 from the ARF. RAT R1 -> ROB2.
-- C3: I2 executes from C3 for 10 cycles and writes at C13; its RS is freed. I3 issues into ROB3, reads R7 = 1 and R8 = 2. RAT R3 -> ROB3. I3 will dispatch at C4, freeing its RS, execute for 1 cycle and write at C5.
+- C1: I1 issues into ROB1 and, because its operands are ready, dispatches in the same cycle. Its RS gets destination tag (Dst-Tag) ROB1 and reads R3 = 45 and R4 = 5 straight from the ARF. RAT R2 -> ROB1.
+- C2: I1 begins executing and its RS is free from this cycle. Execution takes 40 cycles (C2 to C41), so the result is written at C2 + 40 = C42. I2 issues into ROB2, reads R5 = 3 and R6 = 4 from the ARF, and dispatches in C2. RAT R1 -> ROB2.
+- C3: I2 executes from C3 for 10 cycles and writes at C13; its RS is free from C3. I3 issues into ROB3, reads R7 = 1 and R8 = 2, and dispatches in C3. RAT R3 -> ROB3. I3 executes for 1 cycle in C4, its RS is free from C4, and it writes at C5.
 
 The expected results: I1 gives 45 / 5 = 9, I2 gives 3 * 4 = 12, I3 gives 1 + 2 = 3.
 
@@ -565,7 +567,7 @@ These quizzes trace six instructions through RSes, a ROB, a RAT and an ARF. The 
 | I5 | SUB R4 (waits on R3 from I3) | -1 |
 | I6 | ADD R1 = R4 + R2 | -1 + 4 = 3 |
 
-Timing rules for this example (they differ from the walkthrough above, where dispatch and the first execute cycle coincide):
+Timing rules for this example (the same as in the walkthrough above):
 
 - An RS can dispatch in the same cycle it captures a broadcast result.
 - Execution starts the cycle after dispatch.
@@ -580,7 +582,7 @@ The source calls the RS a "registration station"; it means reservation station.
 
 **Answer:** ROB1. I1 takes an RS and ROB1, and reads R3 = 20 and R4 = 5 from the ARF, since the RAT is empty.
 
-In C2, I2 issues with ARF operands and Dst-Tag ROB2; I1, dispatched in C1 with its RS freed, executes C2 to C11. In C3, I3 issues (Dst-Tag ROB3), and I2 dispatches, frees its RS and executes C3 to C5. In C4, I4 issues, and I3 dispatches, frees its RS and executes in C4.
+In C2, I2 issues with ARF operands and Dst-Tag ROB2; I1, dispatched in C1 with its RS freed, executes C2 to C11. In C3, I3 issues (Dst-Tag ROB3) and dispatches, while I2, dispatched in C2 with its RS now free, executes C3 to C5. In C4, I4 issues, while I3, dispatched in C3 with its RS now free, executes in C4.
 
 **Quiz 2:** What are I4's RS fields and its RAT entry?
 
@@ -594,7 +596,7 @@ In C2, I2 issues with ARF operands and Dst-Tag ROB2; I1, dispatched in C1 with i
 
 **Quiz 3:** In C5, I5 issues and I4 is still waiting. Which ROB entries dispatch, and which write results?
 
-**Answer:** At the start of C5 nothing can dispatch; both occupied RSes wait on broadcasts. I3 writes 3 under ROB3 and sets its Done bit. I5 captures ROB3, its last missing operand, and dispatches, so it issues, captures and dispatches all in C5. It executes in C6 and produces -1.
+**Answer:** Dispatch box: empty (no RS holds a ready instruction in C5 before the broadcast: I4 waits on ROB2 and ROB1, and I5, issuing this cycle, waits on ROB3). Write box: ROB3. I3 writes 3 under ROB3 and sets its Done bit. As a result of the write, I5 captures ROB3, its last missing operand, and dispatches in the same cycle, so it issues, captures and dispatches all in C5. It executes in C6 and produces -1.
 
 In C6, I6 issues. I2 broadcasts 8 and sets Done on ROB2; I4 captures it but still waits on ROB1. In C7, I5 broadcasts -1 and sets Done on ROB5; I6 captures it but also waits on ROB1.
 
@@ -691,7 +693,9 @@ Step by step:
 | I5 SUB | C15 | C26 | C27 | C47 |
 | I6 ADD | C16 | C43 | C44 | C48 |
 
-Commits run C43 to C48, one per cycle, because everything waits for the 40-cycle DIV at the head of the ROB. I3 has its result at C5 and then sits in the ROB for 40 cycles.
+The lecture's table has a Comments column. On an exam, write the cause of each delay there (for I4 "issue delayed, both MUL/DIV RSes busy until C13"; for I6 "execute waits for R2 from I1 at C42"). If an early row is wrong, the grader can then see that later rows follow from it.
+
+Commits run C43 to C48, one per cycle, because everything waits for the 40-cycle DIV at the commit end of the ROB. I3 has its result at C5 and then sits in the ROB for 40 cycles.
 
 The earlier ROB walkthrough (cycles 13 to 48 and commit) uses the same program and latencies but issues I4, I5 and I6 at C4, C5 and C6. Neither table is wrong: here the 2 MUL/DIV RSes are held until broadcast, so one structural stall on I4 delays every later issue by ten cycles.
 
@@ -716,26 +720,26 @@ Given: I1 (DIV) issues C1, executes C2, broadcasts at 2 + 4 = C6, commits C7.
 
 **Quiz:** What happens to I2 starting in cycle C2?
 
-**Answer:** I2 (MUL) issues C2 into the other MUL/DIV RS, has no dependencies, executes C3 and broadcasts at 3 + 2 = C5. It cannot commit before I1. The source gives commit C8; with 2 commits per cycle and no stated rule against it, C7 together with I1 is also possible (see the note below).
+**Answer:** I2 (MUL) issues C2 into the other MUL/DIV RS, has no dependencies, executes C3 and broadcasts at 3 + 2 = C5. It cannot commit before I1. I2 commits C8, the lecture's answer, in the cycle after I1. The two-per-cycle rule would also allow C7 with I1, but the lecture does not pair them; I3 then commits with I2 in C8.
 
 **Quiz:** In which cycles do I3 and I4 issue and commit?
 
-**Answer:** I3 (ADD) issues C3, executes C4 and broadcasts C5, the same cycle as I2; this is allowed because one broadcast is ADD/SUB and the other MUL/DIV. It commits C8. I4 (MUL) issues C4 into a MUL/DIV RS; one is free because I1 and I2 released theirs at dispatch. It needs R1 from I2 (C5) and R2 from I1 (C6), so it executes C7, broadcasts at 7 + 2 = C9, and commits C10.
+**Answer:** I3 (ADD) issues C3, executes C4 and broadcasts C5, the same cycle as I2; this is allowed because one broadcast is ADD/SUB and the other MUL/DIV. It commits C8, together with I2. I4 (MUL) issues C4 into a MUL/DIV RS; one is free because I1 and I2 released theirs at dispatch. It needs R1 from I2 (C5) and R2 from I1 (C6), so it executes C7, broadcasts at 7 + 2 = C9, and commits C10.
 
 **Quiz:** In which cycle does I6 commit?
 
-**Answer:** C11. I5 (SUB) issues C5, waits for R2 from I1 (C6), executes C7, broadcasts C8, and commits C10 alongside I4. I6 (ADD) issues C6, needs R4 from I5 (C8) and R3 from I3 (C5), executes C9, broadcasts C10, and commits C11.
+**Answer:** C11. I5 (SUB) issues C5 (only one of the three ADD/SUB RSes is in use then, and all three are free from C6, so I6 can issue in C6 too), waits for R2 from I1 (C6), executes C7, broadcasts C8, and commits C10 alongside I4. I4 (MUL) and I5 (SUB) both start executing in C7. That is allowed because they use different units. Two ADD/SUB instructions ready in the same cycle would have to start one cycle apart, since there is one ADD/SUB unit. I6 (ADD) issues C6, needs R4 from I5 (C8) and R3 from I3 (C5), executes C9, broadcasts C10, and commits C11.
 
 | Instr | Issue | Execute | Write result | Commit |
 |---|---|---|---|---|
 | I1 DIV | C1 | C2 | C6 | C7 |
-| I2 MUL | C2 | C3 | C5 | C7 (source: C8) |
+| I2 MUL | C2 | C3 | C5 | C8 |
 | I3 ADD | C3 | C4 | C5 | C8 |
 | I4 MUL | C4 | C7 | C9 | C10 |
 | I5 SUB | C5 | C7 | C8 | C10 |
 | I6 ADD | C6 | C9 | C10 | C11 |
 
-Note: the source commits I2 in C8, but its own rules allow C7, the same pairing it uses for I4 and I5 in C10; I3 (C8, since C7 holds two commits) and I6 (C11) are unaffected. The source also writes "cycle C2" for the I2/I3 commit, a typo for C8, and puts I4, a MUL, into an ADD/SUB RS instead of a MUL/DIV RS.
+Note: the lecture confirms C8 for I2 and I3. Its two-per-cycle rule alone would permit C7 for I2, the same pairing used for I4 and I5 in C10. The source also writes "cycle C2" for the I2/I3 commit, a typo for C8, and puts I4, a MUL, into an ADD/SUB RS instead of a MUL/DIV RS.
 
 ## Unified reservation stations
 
@@ -764,7 +768,7 @@ With the same 5 entries, the unified layout stalls on RSes only when all 5 are t
 
 The work moves to dispatch. With separate groups, the MUL/DIV unit only looks at its own 2 RSes when picking the next ready instruction. With a unified pool, the dispatch logic must, every cycle, scan a mixed set of pending instructions, find a ready ADD/SUB and a ready MUL/DIV (one for each unit), and route each to the correct unit. That is more selection and routing logic than before.
 
-The trade is usually worth it: RSes are expensive, so extra dispatch logic can cost less than RSes that sit idle whenever the instruction mix does not match the fixed split. Real processors generally use some variant of unified RSes rather than strictly dedicated groups per unit.
+The trade is usually worth it: RSes are expensive, so extra dispatch logic can cost less than RSes that sit idle whenever the instruction mix does not match the fixed split. Real processors generally use some variant of unified RSes rather than strictly dedicated groups per unit. In practice one pool usually serves a group of units, not every unit in the processor.
 
 Note: one source labels the second unit "MUL/SUB" when describing the separate layout; from the rest of the lesson it is the MUL/DIV unit.
 
@@ -781,15 +785,15 @@ The lecture figure shows a superscalar pipeline with each stage widened to carry
 | Fetch | More than one instruction per cycle | Must read more than one instruction's worth of memory per cycle; with 4-byte instructions, at least 8 bytes per cycle for two |
 | Decode | More than one instruction per cycle | Needs several decoders: the first decodes the first fetched instruction, the second the second, and so on |
 | Issue | More than one instruction per cycle, still in program order | While one instruction issues, the next is checked too; if one cannot issue (no free RS or ROB entry), every later instruction in the group waits as well |
-| Dispatch | More than one instruction per cycle | Needs several execution units; may need more than one unit of each type |
+| Dispatch | More than one instruction per cycle | Needs several execution units; may need more than one unit of the most common types |
 | Broadcast | More than one result per cycle | Needs at least two broadcast buses, and every RS must compare each tag it waits for against every bus every cycle |
 | Commit | More than one instruction per cycle, still in program order | The commit logic looks ahead from the oldest entry; a later instruction cannot commit while an earlier one is not done |
 
 Three of these deserve a closer look.
 
-**Dispatch and the unit mix.** Having several execution units already lets the machine dispatch more than one instruction per cycle. An uneven mix, for example three ADD/SUB units against two MUL/DIV units, still bottlenecks when the program leans on the scarcer type. Sustaining two or more issues and dispatches per cycle over many cycles needs a more even spread of unit types.
+**Dispatch and the unit mix.** Having several execution units already lets the machine dispatch more than one instruction per cycle, one per unit. Programs contain many more adds than multiplies, so one unit of each type is not enough: if the next several instructions are all adds, only one can dispatch per cycle. To sustain two dispatches per cycle over many cycles the machine needs something like two ADD units and one MUL unit, so that it can dispatch two instructions per cycle even when only adds are available.
 
-**Broadcast cost.** Each extra bus is not just wiring. Every RS needs comparators for each bus, because in any cycle any bus may carry the result it waits for. The cost of an RS grows roughly linearly, O(n), with the number n of results broadcast per cycle. RSes are already an expensive resource (see the previous section, Unified reservation stations), so this adds up.
+**Broadcast cost.** Each extra bus is not just wiring. Every RS needs comparators for each bus, because in any cycle any bus may carry the result it waits for. The cost of an RS grows roughly linearly, O(n), with the number n of results broadcast per cycle. For example, an RS that watches three buses costs at least three times as much as one that watches one. RSes are already an expensive resource (see the previous section, Unified reservation stations), so this adds up.
 
 **In-order issue and commit.** Both ends stay in program order even when they are wide. Width at these stages helps only while the oldest instructions can proceed: at issue, the next instruction must find a free RS and ROB entry; at commit, the oldest ROB entry must be done. One stuck instruction stalls everything behind it.
 
